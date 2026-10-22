@@ -1,0 +1,64 @@
+"""App settings, read from environment variables and backend/.env.
+
+Real environment variables win over values in the .env file.
+"""
+
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import URL
+
+# backend/.env, no matter which folder you start the app from
+BACKEND_DIR = Path(__file__).resolve().parents[2]
+ENV_FILE = BACKEND_DIR / ".env"
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=ENV_FILE,
+        env_file_encoding="utf-8",
+        env_ignore_empty=True,  # "KEY=" in .env means "use the default"
+        extra="ignore",
+    )
+
+    # --- App ---
+    APP_ENV: Literal["local", "dev", "test", "prod"] = "local"
+    APP_NAME: str = "DineWise API"
+    API_PREFIX: str = "/api"
+    CORS_ORIGINS: list[str] = ["http://localhost:5173"]
+
+    # --- Database parts (joined into one URL by `database_url`) ---
+    DB_DRIVER: str = "postgresql+psycopg"
+    DB_HOST: str = "localhost"
+    DB_PORT: int = 5432
+    DB_USER: str = "dinewise"
+    DB_PASSWORD: str = "dinewise"
+    DB_NAME: str = "dinewise"
+    DB_SSLMODE: str | None = None
+    DB_ECHO: bool = False
+    TEST_DB_NAME: str = "dinewise_test"
+
+    @property
+    def database_url(self) -> URL:
+        """Build the SQLAlchemy URL from the DB_* parts.
+
+        URL.create() escapes special characters in the password for us,
+        so passwords with "@" or "/" still work.
+        """
+        query = {"sslmode": self.DB_SSLMODE} if self.DB_SSLMODE else {}
+        return URL.create(
+            drivername=self.DB_DRIVER,
+            username=self.DB_USER,
+            password=self.DB_PASSWORD,
+            host=self.DB_HOST,
+            port=self.DB_PORT,
+            database=self.DB_NAME,
+            query=query,
+        )
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

@@ -1,0 +1,29 @@
+# Local PostgreSQL for development.
+# Run from the backend/ folder:  docker compose up -d
+# Values come from backend/.env (with the defaults below if not set).
+# Reset everything (deletes all local data):  docker compose down -v
+
+services:
+  db:
+    image: postgres:16
+    container_name: dinewise-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER:-dinewise}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-dinewise}
+      POSTGRES_DB: ${DB_NAME:-dinewise}
+      TEST_DB_NAME: ${TEST_DB_NAME:-dinewise_test}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - dinewise-pgdata:/var/lib/postgresql/data
+      # Creates the test database the first time the container starts
+      - ./docker/postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  dinewise-pgdata:

@@ -1,0 +1,58 @@
+# Rules for AI coding tools (and humans)
+
+This file tells AI tools (Claude, Copilot, Cursor, Codex, ...) how to work in this repo.
+Every team member's AI tool should follow it. Keep it short and up to date.
+
+## Project
+
+DineWise is a web app to search, compare, and review restaurants, using data from the Yelp API.
+It is a group project for the NYU Tandon LeetCode Bootcamp (Fall 2026).
+
+- `backend/`: FastAPI + SQLAlchemy 2.0 (sync) + Alembic + PostgreSQL. Python 3.11+.
+- `frontend/`: not decided yet. Do not add code there.
+
+## The most important rules
+
+1. **Only change files in the module you were asked to work on.** Do not "clean up" or
+   reformat other people's files.
+2. **Make small changes.** Do not rewrite a whole file when a small edit is enough.
+3. **`backend/app/schemas/` is the API contract between frontend and backend.**
+   Do not change existing fields without the team agreeing first.
+4. **If you change a model in `backend/app/models/`, create an Alembic migration in the same
+   change** (`alembic revision --autogenerate -m "..."`), and read the generated file.
+   Never edit a migration that is already merged into `master`.
+5. **Never commit secrets.** API keys and passwords go in `backend/.env` (ignored by git).
+   Add new settings to `backend/.env.example` with a fake value.
+6. **Calls to outside APIs (like Yelp) live in `backend/app/services/`**, never in routes.
+
+## Backend layers (where code goes)
+
+```
+api/routes/   HTTP only: read the request, call a service, return a schema. No business logic.
+api/deps.py   Shared dependencies (DB session, later: current user, API clients).
+services/     Business logic. Calls crud/ and outside APIs.
+crud/         Database reads and writes only. No HTTP, no business rules.
+models/       SQLAlchemy tables.
+schemas/      Pydantic request/response models (the API contract).
+core/         Settings and other app-wide code.
+db/           Engine, session, and the declarative Base.
+```
+
+A request flows like this: `route -> service -> crud -> database`.
+
+## Code style
+
+- Write code, comments, and docs in English. Use simple words.
+- Use type hints everywhere.
+- Format and lint with ruff: `ruff format .` and `ruff check . --fix` (run inside `backend/`).
+- Every new endpoint needs at least one test in `backend/tests/`.
+- Store time values in the database as timezone-aware UTC.
+
+## Useful commands (run inside `backend/`)
+
+```
+docker compose up -d            # start local Postgres
+alembic upgrade head            # create / update tables
+uvicorn app.main:app --reload   # run the API at http://localhost:8000/docs
+pytest                          # run tests (uses the *_test database)
+```

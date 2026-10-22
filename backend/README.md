@@ -1,0 +1,104 @@
+# DineWise backend
+
+FastAPI + SQLAlchemy 2.0 (sync) + Alembic + PostgreSQL. Python 3.11 or newer.
+
+## First-time setup
+
+Run everything inside the `backend/` folder.
+
+**1. Create a virtual environment and install packages**
+
+```bash
+python -m venv .venv
+# Windows (PowerShell):  .venv\Scripts\Activate.ps1
+# Mac / Linux:           source .venv/bin/activate
+pip install -r requirements-dev.txt
+```
+
+**2. Create your `.env`**
+
+```bash
+# Windows:     copy .env.example .env
+# Mac/Linux:   cp .env.example .env
+```
+
+The defaults work with the local Docker database. Never commit `.env`.
+
+**3. Start a database** (pick one)
+
+- *Local Docker (recommended):* install Docker Desktop, then run `docker compose up -d`.
+  This also creates an empty `dinewise_test` database for tests.
+- *Remote Postgres (for example Neon):* put the remote `DB_HOST`, `DB_PORT`, `DB_USER`,
+  `DB_PASSWORD`, `DB_NAME` in `.env` and set `DB_SSLMODE=require`.
+  Use your **own** dev database, not the shared production one.
+
+**4. Create / update the tables**
+
+```bash
+alembic upgrade head
+```
+
+**5. Run the API**
+
+```bash
+uvicorn app.main:app --reload
+```
+
+Open http://localhost:8000/docs. `GET /api/health` should show `"database": "ok"`.
+
+## Daily commands
+
+| What | Command |
+|---|---|
+| Run the API | `uvicorn app.main:app --reload` |
+| Run tests | `pytest` |
+| Format and lint | `ruff format .` then `ruff check . --fix` |
+| Update tables after `git pull` | `alembic upgrade head` |
+| Reset the local database | `docker compose down -v`, then `docker compose up -d`, then `alembic upgrade head` |
+
+## Changing the database (migrations)
+
+Tables are defined in `app/models/`. The real database structure is changed only by
+Alembic migrations in `alembic/versions/`. This is how everyone's database stays the same.
+
+1. `git pull` and run `alembic upgrade head` first.
+2. Add or change a model in `app/models/`, and import it in `app/models/__init__.py`.
+3. `alembic revision --autogenerate -m "add users table"`
+4. **Read the new file in `alembic/versions/`.** Autogenerate can miss things
+   (for example a renamed column looks like "drop + add", which loses data).
+5. `alembic upgrade head` and run `pytest`.
+6. Put the model change and the migration in the **same** pull request.
+
+Rules:
+
+- Tell the group before you change tables. Two migrations made at the same time cause
+  "multiple heads". If that happens, the person who merges second deletes their
+  migration, pulls `master`, and generates it again.
+- Never edit a migration that is already merged into `master`.
+- Only migrations from `master` are applied to the shared / production database.
+
+## Project structure
+
+```
+app/
+  main.py          App setup: CORS and routers
+  api/
+    deps.py        Shared dependencies (DB session)
+    router.py      Collects all route modules
+    routes/        One file per area (only health.py for now)
+  core/
+    config.py      Settings from .env (the DB URL is built from the DB_* parts)
+  db/
+    base.py        SQLAlchemy Base and naming rules
+    session.py     Engine and session
+  models/          Database tables
+  schemas/         API request/response models (the frontend contract)
+  crud/            Database reads/writes only
+  services/        Business logic
+alembic/           Migrations
+docker/            Postgres init script (creates the test database)
+tests/             pytest tests (use the *_test database)
+```
+
+A request flows like this: `route -> service -> crud -> database`.
+See `../AGENTS.md` for the full rules.

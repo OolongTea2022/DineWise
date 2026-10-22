@@ -1,0 +1,14 @@
+# Store text files with LF line endings in the repo.
+# This stops Windows and Mac users from creating "changes" that are only line endings.
+* text=auto eol=lf
+
+# Shell scripts run inside Linux containers, so they must always use LF.
+*.sh text eol=lf
+
+# Binary files
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary

@@ -1,0 +1,24 @@
+[project]
+name = "dinewise-backend"
+version = "0.1.0"
+requires-python = ">=3.11"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = ["alembic/versions"]
+
+[tool.ruff.lint]
+# E/W: style errors, F: real bugs, I: import order, UP: modern Python, B: common bugs
+select = ["E", "W", "F", "I", "UP", "B"]
+# B008: FastAPI uses function calls like Depends() in default arguments on purpose
+ignore = ["B008"]
+
+[tool.ruff.lint.isort]
+# The local alembic/ folder is not our code; treat the alembic package as third-party.
+known-first-party = ["app"]
+known-third-party = ["alembic"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
