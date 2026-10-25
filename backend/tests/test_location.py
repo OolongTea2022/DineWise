@@ -31,6 +31,18 @@ def test_distance_symmetry():
 
     assert distance_ab == pytest.approx(distance_ba)
 
+def test_new_york_to_london():
+    distance = calculate_distance(
+        40.7206, -74.0048,
+        51.5216, -0.1534
+    )
+
+    assert abs(distance - 5567.4297) < 0.1
+
+def test_negative_radius():
+    with pytest.raises(ValueError):
+        find_nearby([], 0, 0, radius_km=-5)
+
 def test_find_nearby():
     restaurants = [
         {"id": 1, "latitude": 0, "longitude": 0},
