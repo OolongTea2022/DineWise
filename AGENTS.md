@@ -5,11 +5,15 @@ Every team member's AI tool should follow it. Keep it short and up to date.
 
 ## Project
 
-DineWise is a web app to search, compare, and review restaurants, using data from the Yelp API.
+DineWise is a web app to search, compare, and review restaurants.
 It is a group project for the NYU Tandon LeetCode Bootcamp (Fall 2026).
+Restaurant data comes from NYC Open Data for now (see `backend/app/services/nyc_open_data.py`);
+Yelp can be added later as another loader that fills the same `restaurants` table.
 
 - `backend/`: FastAPI + SQLAlchemy 2.0 (sync) + Alembic + PostgreSQL. Python 3.11+.
-- `frontend/`: not decided yet. Do not add code there.
+  Login is our own (users table + JWT), not Firebase.
+- `frontend/`: React 18 + Vite, plain CSS (`src/styles/global.css`), React Router, Leaflet.
+  All backend calls go through `src/api.js`. Must work on desktop and phone widths.
 
 ## The most important rules
 
@@ -55,4 +59,7 @@ docker compose up -d            # start local Postgres
 alembic upgrade head            # create / update tables
 uvicorn app.main:app --reload   # run the API at http://localhost:8000/docs
 pytest                          # run tests (uses the *_test database)
+python -m app.scripts.seed      # load restaurants + demo users/reviews
 ```
+
+Frontend (run inside `frontend/`): `npm install`, then `npm run dev` (http://localhost:5173).
