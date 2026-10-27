@@ -5,6 +5,9 @@
 # Shell scripts run inside Linux containers, so they must always use LF.
 *.sh text eol=lf
 
+# Windows batch files need CRLF, or cmd.exe can misread labels like :fail.
+*.bat text eol=crlf
+
 # Binary files
 *.png binary
 *.jpg binary
