@@ -23,7 +23,7 @@ export default function DiscoverPage() {
     setLoading(true);
     setError("");
     api
-      .nearby({ lat: center.latitude, lon: center.longitude, radius_km: radius, limit: 200 })
+      .nearby({ lat: center.latitude, lon: center.longitude, radius_km: radius, limit: 1000 })
       .then((data) => !stale && setItems(data))
       .catch((e) => !stale && setError(e.message))
       .finally(() => !stale && setLoading(false));

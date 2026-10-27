@@ -63,7 +63,7 @@ def nearby_restaurants(
     lat: float,
     lon: float,
     radius_km: Annotated[float, Query(gt=0, le=50)] = 1.0,
-    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    limit: Annotated[int, Query(ge=1, le=1000)] = 50,
 ) -> list[RestaurantSummary]:
     """Store locator: restaurants within radius_km, closest first."""
     return restaurant_service.nearby(db, lat=lat, lon=lon, radius_km=radius_km, limit=limit)
