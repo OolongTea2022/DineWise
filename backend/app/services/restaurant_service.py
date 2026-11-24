@@ -35,9 +35,24 @@ DEFAULT_LOCATION = (40.6942, -73.9866)
 EVERYWHERE_KM = 20_000.0
 
 
+def price_from_amount(dollars: int) -> str:
+    """Turn a price per person (USD) into "$" to "$$$$"."""
+    if dollars <= 15:
+        return "$"
+    if dollars <= 30:
+        return "$$"
+    if dollars <= 60:
+        return "$$$"
+    return "$$$$"
+
+
 def to_dict(restaurant: Restaurant) -> dict[str, Any]:
     """One dict that works with search.py, location.py and comparison.py."""
-    price = restaurant.price
+    # Prices from reviews win. Without them we use the price guessed from the cuisine.
+    if restaurant.price_per_person is not None:
+        price = price_from_amount(restaurant.price_per_person)
+    else:
+        price = restaurant.price
     # Round once here, so every page (cards, details, compare) shows the same number.
     rating = round(restaurant.rating, 1) if restaurant.rating is not None else None
     return {
@@ -54,6 +69,8 @@ def to_dict(restaurant: Restaurant) -> dict[str, Any]:
         "address": restaurant.address,
         "photos": list(restaurant.photos or []),
         "health_grade": restaurant.health_grade,
+        "price_per_person": restaurant.price_per_person,
+        "price_report_count": restaurant.price_report_count or 0,
     }
 
 
@@ -74,6 +91,8 @@ def to_summary(data: dict[str, Any]) -> RestaurantSummary:
         photo=photos[0] if photos else None,
         health_grade=data["health_grade"],
         distance_km=round(distance, 3) if distance is not None else None,
+        price_per_person=data.get("price_per_person"),
+        price_report_count=data.get("price_report_count") or 0,
     )
 
 

@@ -1194,6 +1194,12 @@ h3 {
   font-size: 15px;
 }
 
+.price-note {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
 .title-actions {
   display: flex;
   gap: 8px;
@@ -1468,6 +1474,39 @@ h3 {
   background: #fffdfb;
 }
 
+.price-input {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.price-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1.5px solid #e2d9cf;
+  border-radius: 10px;
+  padding: 4px 10px;
+  background: #fffdfb;
+  font-weight: 400;
+}
+
+.price-field input {
+  width: 80px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font: inherit;
+}
+
+.price-field:focus-within {
+  border-color: var(--green);
+}
+
 .review-form-foot {
   display: flex;
   justify-content: space-between;
@@ -1494,6 +1533,17 @@ h3 {
   gap: 8px;
   margin-bottom: 6px;
   font-size: 14px;
+}
+
+.review-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.review-price {
+  font-size: 13px;
+  color: var(--muted);
 }
 
 .review-date {

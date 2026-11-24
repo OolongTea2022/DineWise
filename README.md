@@ -15,6 +15,8 @@ Design (Figma): https://www.figma.com/design/M8YoDcJwwSCr9QG5kgsGhe/DineWise?nod
   and distance side by side.
 - **Restaurant page**: photos, address, phone, NYC health grade, map and reviews.
 - **Accounts**: sign up / log in, write reviews, save places to your collection.
+- **Price per person**: a review can say what you paid per person. The restaurant's price
+  ("$" to "$$$$") then comes from the median of those numbers.
 
 ## Where the data comes from
 
@@ -29,7 +31,11 @@ Opening hours, websites and features (vegetarian, outdoor seating, Wi-Fi, ...) c
 
 That dataset has no prices, ratings, reviews or photos, so for now:
 
-- prices and the sample reviews (and so the star ratings) are **demo data**,
+- the sample reviews (and so the star ratings) are **demo data**. About 6 in 10 sample
+  reviews also give a demo "price per person",
+- a restaurant's price comes from the median "price per person" of its reviews
+  (up to $15 = $, $16-30 = $$, $31-60 = $$$, more = $$$$). If no review gave a price, it is
+  a guess from the cuisine, and the page says so,
 - photos are free **Unsplash** stock photos that match the cuisine (not the real place).
 
 The website says this in the footer and on each restaurant page.

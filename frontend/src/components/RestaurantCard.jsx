@@ -18,7 +18,12 @@ export default function RestaurantCard({ restaurant }) {
             <div className="photo-fallback" />
           )}
           <div className="card-tags">
-            {restaurant.price && <span className="tag">{restaurant.price}</span>}
+            {restaurant.price && (
+              <span className="tag">
+                {restaurant.price}
+                {restaurant.price_per_person ? ` · ~$${restaurant.price_per_person}` : ""}
+              </span>
+            )}
             {restaurant.distance_km !== null && restaurant.distance_km !== undefined && (
               <span className="tag">{formatDistance(restaurant.distance_km)}</span>
             )}

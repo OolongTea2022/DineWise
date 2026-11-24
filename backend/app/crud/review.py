@@ -24,6 +24,14 @@ def get_by_user_and_restaurant(db: Session, user_id: int, restaurant_id: str) ->
     return db.scalars(stmt).unique().first()
 
 
+def reported_prices(db: Session, restaurant_id: str) -> list[int]:
+    """Every "price per person" that reviews of this restaurant gave."""
+    stmt = select(Review.price_per_person).where(
+        Review.restaurant_id == restaurant_id, Review.price_per_person.is_not(None)
+    )
+    return list(db.scalars(stmt).all())
+
+
 def list_recent(
     db: Session,
     *,
