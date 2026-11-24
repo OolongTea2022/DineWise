@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import { ForkMark } from "./Logo.jsx";
+import NotificationBell from "./NotificationBell.jsx";
 
 export default function Header() {
   const { user, logout } = useAuth();
@@ -38,6 +39,7 @@ export default function Header() {
           <NavLink to="/review">review</NavLink>
         </nav>
         <div className="header-user" ref={menuRef}>
+          {user && <NotificationBell />}
           <button
             className={`avatar ${user ? "signed-in" : ""}`}
             onClick={() => (user ? setMenuOpen((o) => !o) : navigate("/login"))}
@@ -50,6 +52,9 @@ export default function Header() {
             <div className="user-menu">
               <div className="user-menu-name">{user.display_name}</div>
               <div className="user-menu-email">{user.email}</div>
+              <Link to="/me" onClick={() => setMenuOpen(false)}>
+                My account
+              </Link>
               <Link to="/collection" onClick={() => setMenuOpen(false)}>
                 My collection
               </Link>

@@ -84,7 +84,23 @@ export const api = {
   collection: () => request("/me/collection"),
   save: (id) => request(`/me/collection/${encodeURIComponent(id)}`, { method: "PUT" }),
   unsave: (id) => request(`/me/collection/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  deleteReview: (id) =>
+    request(`/restaurants/${encodeURIComponent(id)}/reviews`, { method: "DELETE" }),
+  myReviews: () => request("/me/reviews"),
+  promotions: (id) => request(`/restaurants/${encodeURIComponent(id)}/promotions`),
+  notifications: () => request("/me/notifications"),
+  markNotificationsSeen: () => request("/me/notifications/seen", { method: "POST" }),
+  reserve: (id, body) =>
+    request(`/restaurants/${encodeURIComponent(id)}/reservations`, { method: "POST", body }),
+  myReservations: () => request("/me/reservations"),
+  cancelReservation: (reservationId) =>
+    request(`/me/reservations/${reservationId}/cancel`, { method: "POST" }),
 };
+
+// Tell the bell in the header to load notifications again (after saving a place, etc.).
+export function refreshNotifications() {
+  window.dispatchEvent(new Event("dinewise:notifications"));
+}
 
 // Places the user can pick on the map (no GPS needed for the demo).
 export const PLACES = [
@@ -104,4 +120,59 @@ export function formatDistance(km) {
 export function photoUrl(url, width = 900) {
   if (!url) return null;
   return url.replace(/w=\d+/, `w=${width}`);
+}
+
+// ---------- Dates and times (all shown in New York time) ----------
+
+const NY = "America/New_York";
+
+// "Fri, Nov 28"
+export function formatDay(iso) {
+  return new Date(iso).toLocaleDateString("en-US", {
+    timeZone: NY,
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
+}
+
+// "7:00 PM"
+export function formatTime(iso) {
+  return new Date(iso).toLocaleTimeString("en-US", {
+    timeZone: NY,
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+// Today's date in New York, like "2026-11-24" (the format of <input type="date">).
+export function todayInNewYork(addDays = 0) {
+  const day = new Date(Date.now() + addDays * 86400000);
+  return day.toLocaleDateString("en-CA", { timeZone: NY });
+}
+
+// Reservations come back as a local date "2026-11-29" and time "19:00:00".
+export function formatLocalDate(date) {
+  return new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", {
+    timeZone: "UTC",
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
+}
+
+export function formatLocalTime(time) {
+  const [h, m] = time.split(":").map(Number);
+  const hour = h % 12 === 0 ? 12 : h % 12;
+  return `${hour}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+}
+
+// When an event or deal happens, in a few words.
+export function promotionWhen(promotion) {
+  const { kind, starts_at: start, ends_at: end } = promotion;
+  if (kind === "event") {
+    return `${formatDay(start)} · ${formatTime(start)} – ${formatTime(end)}`;
+  }
+  if (new Date(start) <= new Date()) return `Now until ${formatDay(end)}`;
+  return `${formatDay(start)} – ${formatDay(end)}`;
 }

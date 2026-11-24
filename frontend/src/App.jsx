@@ -3,6 +3,7 @@ import { Route, Routes, useLocation } from "react-router-dom";
 import CompareTray from "./components/CompareTray.jsx";
 import Footer from "./components/Footer.jsx";
 import Header from "./components/Header.jsx";
+import AccountPage from "./pages/AccountPage.jsx";
 import CollectionPage from "./pages/CollectionPage.jsx";
 import ComparePage from "./pages/ComparePage.jsx";
 import DiscoverPage from "./pages/DiscoverPage.jsx";
@@ -30,6 +31,7 @@ export default function App() {
           <Route path="/review" element={<ReviewsPage />} />
           <Route path="/compare" element={<ComparePage />} />
           <Route path="/restaurant/:id" element={<RestaurantPage />} />
+          <Route path="/me" element={<AccountPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>

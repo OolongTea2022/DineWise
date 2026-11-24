@@ -45,8 +45,16 @@ python -m app.scripts.seed
 ```
 
 This loads 523 real restaurants from `data/restaurants_seed.json` (NYC Open Data), makes
-demo users and sample reviews, and calculates the star ratings. It is safe to run again.
-The demo login is **demo@dinewise.app / dinewise123**.
+demo users and sample reviews, calculates the star ratings, and adds sample events and deals.
+It is safe to run again. The demo login is **demo@dinewise.app / dinewise123**.
+
+Sample events and deals use dates around the day you run the seed, so they run out after a
+few weeks. When none is left, running the seed again makes a new set. Run
+`python -m app.scripts.seed --reset` to remake sample reviews and events/deals right now.
+
+To show a notification live (for a demo): log in on the website, save a restaurant, then run
+`python -m app.scripts.add_promotion <restaurant_id> "Half-price noodles"`. The restaurant
+id is the last part of its page address, like `nyc-50073316`.
 
 To download fresh data from NYC Open Data (needs internet):
 `python -m app.services.nyc_open_data`, then run the seed again.
@@ -78,7 +86,13 @@ All routes start with `/api`. Try them at http://localhost:8000/docs.
 | `GET /reviews/highlights`, `GET /reviews/recent` | Reviews for the home page and review page | no |
 | `POST /auth/register`, `POST /auth/login` | Get a token | no |
 | `GET /auth/me` | Who is logged in | yes |
+| `DELETE /restaurants/{id}/reviews` | Delete your own review of this place | yes |
+| `GET /restaurants/{id}/promotions` | Events and deals that are on now or start within 30 days | no |
+| `POST /restaurants/{id}/reservations` | Ask for a table `{date, time, party_size, note}` (New York time; at least 30 minutes and at most 60 days ahead) | yes |
 | `GET /me/collection`, `PUT/DELETE /me/collection/{id}` | Saved places (wishlist) | yes |
+| `GET /me/reviews` | Your reviews | yes |
+| `GET /me/reservations`, `POST /me/reservations/{id}/cancel` | Your reservation requests | yes |
+| `GET /me/notifications`, `POST /me/notifications/seen` | Events and deals at places you saved or reviewed (`unread` = new since you last looked) | yes |
 
 "Login" means the header `Authorization: Bearer <token>`. In `/docs`, press **Authorize**
 and paste the token from `/auth/login`.

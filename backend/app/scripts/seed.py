@@ -3,7 +3,7 @@
 Run inside backend/ (after `alembic upgrade head`):
 
     python -m app.scripts.seed            # safe to run many times
-    python -m app.scripts.seed --reset    # delete demo reviews first, then make new ones
+    python -m app.scripts.seed --reset    # delete demo reviews and promotions, make new ones
 
 What it does:
 1. Loads the real restaurants from data/restaurants_seed.json (NYC Open Data),
@@ -15,24 +15,29 @@ What it does:
 3. Gives every restaurant a few demo reviews, so search by rating and compare
    have something to show. Demo reviews are marked is_demo=True and are only
    3 to 5 stars, because they are made up and are about real places.
+4. Adds demo events and deals (promotions) to about 1 in 4 restaurants. Their dates
+   are based on today, so they run out after a few weeks. When no demo promotion is
+   left, running the seed again makes a new set (run it again before a demo).
 """
 
 import json
 import random
 import sys
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 
 from sqlalchemy import delete, select
 
 from app.crud import restaurant as restaurant_crud
 from app.crud import user as user_crud
 from app.db.session import SessionLocal
+from app.models.promotion import Promotion
 from app.models.restaurant import Restaurant
 from app.models.review import Review
 from app.services.auth_service import hash_password
 from app.services.google_place_ids import load_place_ids
 from app.services.nyc_open_data import SEED_FILE, photo_urls
 from app.services.osm_data import load_osm_file
+from app.services.reservation_service import NEW_YORK
 from app.services.review_service import refresh_rating
 
 DEMO_ACCOUNT = ("demo@dinewise.app", "dinewise123", "Demo Student")
@@ -170,6 +175,67 @@ def make_demo_reviews(db, reviewers: list) -> int:
     return created
 
 
+DEMO_DEALS = [
+    ("Student deal: 10% off", "Show your student ID to get 10% off your order."),
+    ("Lunch special", "A main dish and a drink for one set price, weekdays 11 AM to 3 PM."),
+    ("Happy hour", "Lower prices on drinks and small plates from 4 PM to 6 PM."),
+    ("Free dessert", "Get a free dessert with any order over $30."),
+    ("Weekday combo", "Two mains for a lower price, Monday to Thursday."),
+]
+DEMO_EVENTS = [
+    ("Trivia night", "Bring your friends and test what you know. Free to join."),
+    ("Live music night", "A local band plays while you eat."),
+    ("Tasting night", "Try small plates of new dishes from the kitchen."),
+    ("Game night", "Board games on every table. Come with friends or make new ones."),
+]
+
+
+def make_demo_promotions(db, reset: bool) -> int:
+    """Demo events and deals. Makes a new set when none of the old ones is still running."""
+    now = datetime.now(UTC)
+    running = db.scalar(
+        select(Promotion.id).where(Promotion.is_demo.is_(True), Promotion.ends_at > now).limit(1)
+    )
+    if running is not None and not reset:
+        return 0
+    db.execute(delete(Promotion).where(Promotion.is_demo.is_(True)))
+
+    today = now.astimezone(NEW_YORK).date()
+    created = 0
+    for restaurant in db.scalars(select(Restaurant)).all():
+        rng = random.Random("promotions-" + restaurant.id)
+        if rng.random() > 0.25:
+            continue
+        if rng.random() < 0.6:
+            title, text = rng.choice(DEMO_DEALS)
+            kind = "deal"
+            # Most deals are on now; some start in a few days.
+            start_day = today + timedelta(days=rng.choice([-7, -3, -1, 0, 3, 6]))
+            starts_at = datetime.combine(start_day, time(0, 0), tzinfo=NEW_YORK)
+            ends_at = starts_at + timedelta(days=rng.randint(14, 35))
+        else:
+            title, text = rng.choice(DEMO_EVENTS)
+            kind = "event"
+            event_day = today + timedelta(days=rng.randint(1, 20))
+            start_hour = rng.choice([18, 19, 20])
+            starts_at = datetime.combine(event_day, time(start_hour, 0), tzinfo=NEW_YORK)
+            ends_at = starts_at + timedelta(hours=rng.choice([2, 3]))
+        db.add(
+            Promotion(
+                restaurant_id=restaurant.id,
+                kind=kind,
+                title=title,
+                description=text,
+                starts_at=starts_at.astimezone(UTC),
+                ends_at=ends_at.astimezone(UTC),
+                is_demo=True,
+            )
+        )
+        created += 1
+    db.commit()
+    return created
+
+
 def main() -> None:
     reset = "--reset" in sys.argv
     with SessionLocal() as db:
@@ -183,6 +249,8 @@ def main() -> None:
         print(f"Users: {len(users)} ready (demo login: {DEMO_ACCOUNT[0]} / {DEMO_ACCOUNT[1]})")
         reviews = make_demo_reviews(db, users[1:])
         print(f"Demo reviews: {reviews} added")
+        promotions = make_demo_promotions(db, reset)
+        print(f"Demo events and deals: {promotions} added")
         if reset:
             for restaurant in db.scalars(select(Restaurant)).all():
                 refresh_rating(db, restaurant)

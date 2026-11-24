@@ -263,6 +263,123 @@ h3 {
 .header-user {
   justify-self: end;
   position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---------- Notification bell ---------- */
+
+.bell {
+  position: relative;
+}
+
+.bell-button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1.5px solid #cfc7be;
+  background: var(--surface);
+}
+
+.bell-button:hover {
+  border-color: var(--ink);
+}
+
+.bell-count {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--orange);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+.bell-panel {
+  position: absolute;
+  right: -46px;
+  top: 46px;
+  z-index: 1200;
+  width: min(340px, calc(100vw - 2 * var(--gutter)));
+  background: var(--surface);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  padding: 10px;
+}
+
+.bell-head {
+  font-weight: 600;
+  padding: 4px 8px 8px;
+  border-bottom: 1px solid var(--soft-line);
+}
+
+.bell-empty {
+  color: var(--muted);
+  font-size: 14px;
+  padding: 6px 8px;
+}
+
+.bell-list {
+  list-style: none;
+  margin: 6px 0;
+  padding: 0;
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.bell-list a {
+  display: grid;
+  gap: 2px;
+  padding: 8px 8px 8px 18px;
+  border-radius: 8px;
+  text-decoration: none;
+  font-size: 14px;
+  position: relative;
+}
+
+.bell-list a:hover {
+  background: var(--bg);
+}
+
+.bell-list .promo-kind {
+  justify-self: start;
+}
+
+.bell-list .is-new a::before {
+  content: "";
+  position: absolute;
+  left: 6px;
+  top: 14px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--orange);
+}
+
+.bell-place {
+  color: var(--ink);
+}
+
+.bell-when {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.bell-all {
+  display: block;
+  text-align: center;
+  font-size: 14px;
+  padding: 8px;
+  border-top: 1px solid var(--soft-line);
 }
 
 .avatar {
@@ -1433,6 +1550,250 @@ h3 {
   color: var(--ink);
 }
 
+/* ---------- Events and deals ---------- */
+
+.promo-section {
+  margin-top: 26px;
+}
+
+.promo-section h2,
+.account-section h2 {
+  font-size: 22px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 8px;
+  margin-bottom: 14px;
+}
+
+.promo-list {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.promo {
+  display: flex;
+  gap: 12px;
+  background: var(--surface);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  padding: 12px 14px;
+}
+
+.promo-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: #fdeee5;
+  color: var(--orange-dark);
+}
+
+.promo-event .promo-icon {
+  background: #eef2e8;
+  color: var(--green-dark);
+}
+
+.promo-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.promo-kind {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--orange-dark);
+  background: #fdeee5;
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+
+.promo-when {
+  font-size: 14px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.promo p {
+  margin: 6px 0 0;
+  font-size: 14px;
+}
+
+/* ---------- Reserve a table ---------- */
+
+.restaurant-side {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.reserve-card {
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.reserve-card h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 18px;
+}
+
+.reserve-card h2 svg {
+  color: var(--green);
+}
+
+.reserve-card .small {
+  margin: 0;
+}
+
+.reserve-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.reserve-form label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.reserve-form label:first-child,
+.reserve-note,
+.reserve-form .btn,
+.reserve-error {
+  grid-column: 1 / -1;
+}
+
+.reserve-form input,
+.reserve-form select {
+  width: 100%;
+  min-width: 0;
+  border: 1.5px solid #e2d9cf;
+  border-radius: 10px;
+  padding: 8px 10px;
+  background: #fffdfb;
+  font-weight: 400;
+}
+
+.reserve-form input:focus,
+.reserve-form select:focus {
+  outline: none;
+  border-color: var(--green);
+}
+
+.reserve-error {
+  margin: 0;
+}
+
+.reserve-done p {
+  margin: 4px 0 8px;
+}
+
+.row-gap.left {
+  justify-content: flex-start;
+}
+
+/* ---------- My account ---------- */
+
+.account-section {
+  margin-top: 30px;
+}
+
+.account-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.account-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--soft-line);
+  font-size: 15px;
+}
+
+.account-list li.faded {
+  opacity: 0.6;
+}
+
+.account-row-main {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.account-row-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  flex: none;
+  text-align: right;
+}
+
+.account-place {
+  font-weight: 600;
+  font-size: 16px;
+}
+
+.account-review-text {
+  margin: 2px 0 0;
+}
+
+.status {
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: 999px;
+  padding: 2px 10px;
+}
+
+.status-upcoming {
+  background: #eef2e8;
+  color: var(--green-dark);
+}
+
+.status-past,
+.status-cancelled {
+  background: #f1ece6;
+  color: var(--muted);
+}
+
+.confirm {
+  display: inline-flex;
+  gap: 10px;
+}
+
+.link-button.danger {
+  color: var(--red);
+}
+
+.link-button.muted-link {
+  color: var(--muted);
+}
+
+.link-button:disabled {
+  opacity: 0.6;
+}
+
 .reviews-section {
   margin-top: 30px;
 }
@@ -1514,6 +1875,10 @@ h3 {
   gap: 10px;
   margin-top: 10px;
   font-size: 14px;
+}
+
+.review-form-foot > .muted {
+  flex: 1;
 }
 
 .review-list {
@@ -1995,6 +2360,11 @@ h3 {
     margin: 0;
   }
 
+  .promo-section {
+    order: 2;
+    margin: 0;
+  }
+
   .restaurant-side {
     order: 3;
   }
@@ -2065,6 +2435,19 @@ h3 {
   .avatar {
     width: 34px;
     height: 34px;
+  }
+
+  .bell-button {
+    width: 34px;
+    height: 34px;
+  }
+
+  .header-user {
+    gap: 6px;
+  }
+
+  .bell-panel {
+    right: -40px;
   }
 
   .tagline {

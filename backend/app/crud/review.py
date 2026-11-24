@@ -58,3 +58,14 @@ def rating_stats(db: Session, restaurant_id: str) -> tuple[float | None, int]:
     )
     average, count = db.execute(stmt).one()
     return (float(average) if average is not None else None), int(count)
+
+
+def list_for_user(db: Session, user_id: int) -> Sequence[tuple[Review, Restaurant]]:
+    """All reviews by one user, newest first, with their restaurant."""
+    stmt = (
+        select(Review, Restaurant)
+        .join(Restaurant, Restaurant.id == Review.restaurant_id)
+        .where(Review.user_id == user_id)
+        .order_by(Review.created_at.desc(), Review.id.desc())
+    )
+    return db.execute(stmt).unique().tuples().all()

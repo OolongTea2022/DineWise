@@ -95,6 +95,23 @@ def save_review(
     return to_out(review)
 
 
+def delete_review(db: Session, user: User, restaurant_id: str) -> None:
+    """Delete the user's own review of this restaurant and update its rating and price."""
+    restaurant = restaurant_crud.get(db, restaurant_id)
+    review = review_crud.get_by_user_and_restaurant(db, user.id, restaurant_id)
+    if restaurant is None or review is None:
+        raise NotFoundError("Review not found")
+    db.delete(review)
+    db.flush()
+    refresh_rating(db, restaurant)
+    db.commit()
+
+
+def list_mine(db: Session, user: User) -> list[ReviewWithRestaurant]:
+    rows = review_crud.list_for_user(db, user.id)
+    return [to_out_with_restaurant(review, restaurant) for review, restaurant in rows]
+
+
 def highlights(db: Session, limit: int = 6) -> list[ReviewWithRestaurant]:
     """Short 5-star reviews for the home page."""
     rows = review_crud.list_recent(db, limit=limit, min_rating=5, max_text_length=110)
