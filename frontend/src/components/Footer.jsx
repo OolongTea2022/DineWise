@@ -44,7 +44,7 @@ export default function Footer() {
         </div>
         <div className="footer-col">
           <h4>Support</h4>
-          <Link to="/login">Account</Link>
+          <Link to="/me">Account</Link>
           <Link to="/review">Recent reviews</Link>
         </div>
       </div>

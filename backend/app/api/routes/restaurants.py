@@ -1,9 +1,11 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, Query, Response, status
 
 from app.api.deps import CurrentUser, OptionalUser, SessionDep
 from app.schemas.google import GoogleDetails
+from app.schemas.promotion import PromotionOut
+from app.schemas.reservation import ReservationCreate, ReservationOut
 from app.schemas.restaurant import (
     CategoryCount,
     CompareResponse,
@@ -12,7 +14,13 @@ from app.schemas.restaurant import (
     RestaurantSummary,
 )
 from app.schemas.review import ReviewCreate, ReviewOut
-from app.services import google_places, restaurant_service, review_service
+from app.services import (
+    google_places,
+    promotion_service,
+    reservation_service,
+    restaurant_service,
+    review_service,
+)
 
 router = APIRouter()
 
@@ -118,3 +126,28 @@ def write_review(
         text=body.text,
         price_per_person=body.price_per_person,
     )
+
+
+@router.delete("/{restaurant_id}/reviews", status_code=status.HTTP_204_NO_CONTENT)
+def delete_my_review(restaurant_id: str, db: SessionDep, user: CurrentUser) -> Response:
+    """Delete your own review of this restaurant. Needs login."""
+    review_service.delete_review(db, user, restaurant_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/{restaurant_id}/promotions", response_model=list[PromotionOut])
+def restaurant_promotions(restaurant_id: str, db: SessionDep) -> list[PromotionOut]:
+    """Events and deals that are on now or start within 30 days."""
+    return promotion_service.for_restaurant(db, restaurant_id)
+
+
+@router.post(
+    "/{restaurant_id}/reservations",
+    response_model=ReservationOut,
+    status_code=status.HTTP_201_CREATED,
+)
+def request_reservation(
+    restaurant_id: str, body: ReservationCreate, db: SessionDep, user: CurrentUser
+) -> ReservationOut:
+    """Ask for a table (date and time in New York time). Needs login."""
+    return reservation_service.create(db, user, restaurant_id, body)

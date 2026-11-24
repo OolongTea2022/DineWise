@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
-import { api, formatDistance, photoUrl } from "../api.js";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { api, formatDistance, photoUrl, refreshNotifications } from "../api.js";
 import {
   ClockIcon,
   CompareIcon,
@@ -13,6 +13,9 @@ import {
 import MapView from "../components/MapView.jsx";
 import Stars, { StarPicker } from "../components/Stars.jsx";
 import GooglePanel from "../components/GooglePanel.jsx";
+import ConfirmButton from "../components/ConfirmButton.jsx";
+import PromotionList from "../components/PromotionList.jsx";
+import ReservationCard from "../components/ReservationCard.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useCompare } from "../context/CompareContext.jsx";
 
@@ -21,20 +24,33 @@ export default function RestaurantPage() {
   const { user } = useAuth();
   const { toggle, isPicked, picked } = useCompare();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [restaurant, setRestaurant] = useState(null);
   const [reviews, setReviews] = useState([]);
+  const [promotions, setPromotions] = useState([]);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
   function loadAll() {
-    return Promise.all([api.restaurant(id), api.reviews(id)])
-      .then(([r, list]) => {
+    // Events and deals are extra: if they fail, the page still shows.
+    const promos = api.promotions(id).catch(() => []);
+    return Promise.all([api.restaurant(id), api.reviews(id), promos])
+      .then(([r, list, promoList]) => {
         setRestaurant(r);
         setReviews(list);
+        setPromotions(promoList);
       })
       .catch((e) => setError(e.message));
   }
+
+  // "Edit" on My account links here with #write-review: scroll to the form.
+  const hasPage = restaurant !== null;
+  useEffect(() => {
+    if (hasPage && location.hash === "#write-review") {
+      document.getElementById("write-review")?.scrollIntoView({ block: "center" });
+    }
+  }, [hasPage, location.hash]);
 
   useEffect(() => {
     setRestaurant(null);
@@ -53,6 +69,7 @@ export default function RestaurantPage() {
       if (restaurant.is_saved) await api.unsave(id);
       else await api.save(id);
       setRestaurant((r) => ({ ...r, is_saved: !r.is_saved }));
+      refreshNotifications();
     } catch (e) {
       setError(e.message);
     } finally {
@@ -124,6 +141,8 @@ export default function RestaurantPage() {
             </div>
           )}
 
+          <PromotionList promotions={promotions} />
+
           <GooglePanel restaurantId={restaurant.id} />
 
           <section className="reviews-section">
@@ -165,6 +184,7 @@ export default function RestaurantPage() {
         </div>
 
         <aside className="restaurant-side">
+          <ReservationCard restaurantId={restaurant.id} />
           <div className="info-card">
             <div className="info-line">
               <PinIcon />
@@ -313,12 +333,23 @@ function ReviewForm({ restaurantId, existing, onSaved }) {
   if (!user) {
     return (
       <div className="review-form login-hint">
-        <Link to="/login" state={{ from: `/restaurant/${restaurantId}` }}>
+        <Link to="/login" state={{ from: `/restaurant/${restaurantId}` }} id="write-review">
           Log in
         </Link>{" "}
         to write a review.
       </div>
     );
+  }
+
+  async function remove() {
+    setMessage("");
+    try {
+      await api.deleteReview(restaurantId);
+      setMessage("Your review is deleted.");
+      await onSaved();
+    } catch (e) {
+      setMessage(e.message);
+    }
   }
 
   async function submit(event) {
@@ -333,6 +364,7 @@ function ReviewForm({ restaurantId, existing, onSaved }) {
       const price_per_person = price === "" ? null : Number(price);
       await api.writeReview(restaurantId, { rating, text, price_per_person });
       setMessage("Thanks! Your review is saved.");
+      refreshNotifications();
       await onSaved();
     } catch (e) {
       setMessage(e.message);
@@ -342,7 +374,7 @@ function ReviewForm({ restaurantId, existing, onSaved }) {
   }
 
   return (
-    <form className="review-form" onSubmit={submit}>
+    <form className="review-form" id="write-review" onSubmit={submit}>
       <div className="review-form-head">
         <strong>{existing ? "Update your review" : "Write a review"}</strong>
         <StarPicker value={rating} onChange={setRating} />
@@ -375,6 +407,7 @@ function ReviewForm({ restaurantId, existing, onSaved }) {
       </label>
       <div className="review-form-foot">
         <span className="muted">{message}</span>
+        {existing && <ConfirmButton label="Delete review" confirmLabel="Yes, delete it" onConfirm={remove} />}
         <button className="btn btn-green" disabled={busy}>
           {busy ? "Saving..." : existing ? "Update" : "Post review"}
         </button>

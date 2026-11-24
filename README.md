@@ -17,6 +17,13 @@ Design (Figma): https://www.figma.com/design/M8YoDcJwwSCr9QG5kgsGhe/DineWise?nod
 - **Accounts**: sign up / log in, write reviews, save places to your collection.
 - **Price per person**: a review can say what you paid per person. The restaurant's price
   ("$" to "$$$$") then comes from the median of those numbers.
+- **Events and deals**: restaurant pages show events and deals. The bell in the header tells
+  you about new ones at places you saved or reviewed. (We have no real offers, so these are
+  sample data, and the website says so.)
+- **Reserve a table**: pick a date, time and number of people. The request is saved in
+  DineWise only; the restaurant does not get it, and the page says so.
+- **My account**: your reservations (cancel them), your reviews (edit or delete them), and
+  the events and deals at your places.
 
 ## Where the data comes from
 

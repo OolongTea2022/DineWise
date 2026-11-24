@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter
 
-from app.api.routes import auth, collection, health, restaurants, reviews
+from app.api.routes import auth, collection, health, me, restaurants, reviews
 
 api_router = APIRouter()
 api_router.include_router(health.router, tags=["health"])
@@ -10,3 +10,4 @@ api_router.include_router(auth.router, prefix="/auth", tags=["auth"])
 api_router.include_router(restaurants.router, prefix="/restaurants", tags=["restaurants"])
 api_router.include_router(reviews.router, prefix="/reviews", tags=["reviews"])
 api_router.include_router(collection.router, prefix="/me/collection", tags=["collection"])
+api_router.include_router(me.router, prefix="/me", tags=["me"])

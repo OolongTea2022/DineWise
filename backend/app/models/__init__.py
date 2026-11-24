@@ -7,9 +7,19 @@ so Alembic and the tests can see every table. For example:
 """
 
 from app.models.api_usage import ApiUsage
+from app.models.promotion import Promotion
+from app.models.reservation import Reservation
 from app.models.restaurant import Restaurant
 from app.models.review import Review
 from app.models.user import User
 from app.models.wishlist import WishlistItem
 
-__all__ = ["ApiUsage", "Restaurant", "Review", "User", "WishlistItem"]
+__all__ = [
+    "ApiUsage",
+    "Promotion",
+    "Reservation",
+    "Restaurant",
+    "Review",
+    "User",
+    "WishlistItem",
+]
