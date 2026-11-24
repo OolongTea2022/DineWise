@@ -111,5 +111,10 @@ def write_review(
 ) -> ReviewOut:
     """Write a review (or update your old one). Needs login."""
     return review_service.save_review(
-        db, user, restaurant_id, rating=body.rating, text=body.text
+        db,
+        user,
+        restaurant_id,
+        rating=body.rating,
+        text=body.text,
+        price_per_person=body.price_per_person,
     )

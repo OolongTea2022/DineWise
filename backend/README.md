@@ -74,7 +74,7 @@ All routes start with `/api`. Try them at http://localhost:8000/docs.
 | `GET /restaurants/compare` | Compare `left` and `right` restaurant ids | no |
 | `GET /restaurants/{id}` | Details (`is_saved` is true if you saved it) | optional |
 | `GET /restaurants/{id}/reviews` | Reviews for one place | no |
-| `POST /restaurants/{id}/reviews` | Write or update your review `{rating, text}` | yes |
+| `POST /restaurants/{id}/reviews` | Write or update your review `{rating, text, price_per_person}` (price is optional, USD 1-500) | yes |
 | `GET /reviews/highlights`, `GET /reviews/recent` | Reviews for the home page and review page | no |
 | `POST /auth/register`, `POST /auth/login` | Get a token | no |
 | `GET /auth/me` | Who is logged in | yes |

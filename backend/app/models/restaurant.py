@@ -16,6 +16,7 @@ class Restaurant(Base):
     name: Mapped[str] = mapped_column(String(200), index=True)
     categories: Mapped[list[str]] = mapped_column(JSON, default=list)
     cuisine_raw: Mapped[str | None] = mapped_column(String(100))
+    # Guessed from the cuisine (NYC data has no prices). Used until reviews report prices.
     price: Mapped[str | None] = mapped_column(String(4))  # "$" to "$$$$"
     address: Mapped[str | None] = mapped_column(String(300))
     zipcode: Mapped[str | None] = mapped_column(String(10))
@@ -36,6 +37,10 @@ class Restaurant(Base):
     # Average of the reviews table. Updated every time a review is saved.
     rating: Mapped[float | None] = mapped_column(Float)
     review_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # Median "price per person" (USD) from reviews, and how many reviews gave one.
+    # Updated every time a review is saved. When set, it replaces the guessed price.
+    price_per_person: Mapped[int | None] = mapped_column(Integer)
+    price_report_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     source: Mapped[str] = mapped_column(String(32), default="nyc_open_data")
     source_id: Mapped[str | None] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(

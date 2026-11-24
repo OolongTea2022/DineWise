@@ -21,6 +21,9 @@ class RestaurantSummary(BaseModel):
     photo: str | None  # first photo URL
     health_grade: str | None  # NYC health grade: A, B or C
     distance_km: float | None = None  # only when the request has a location
+    # Median price per person (USD) from reviews. None = "price" is only a guess from the cuisine.
+    price_per_person: int | None = None
+    price_report_count: int = 0  # how many reviews gave a price
 
 
 class RestaurantDetail(RestaurantSummary):

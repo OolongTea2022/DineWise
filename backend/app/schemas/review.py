@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 class ReviewCreate(BaseModel):
     rating: int = Field(ge=1, le=5)
     text: str = Field(min_length=3, max_length=2000)
+    price_per_person: int | None = Field(default=None, ge=1, le=500)  # USD, optional
 
 
 class ReviewAuthor(BaseModel):
@@ -23,6 +24,7 @@ class ReviewOut(BaseModel):
     is_demo: bool
     created_at: datetime
     author: ReviewAuthor
+    price_per_person: int | None = None  # USD, if the reviewer gave it
 
 
 class ReviewWithRestaurant(ReviewOut):

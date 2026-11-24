@@ -124,6 +124,18 @@ def make_users(db) -> list:
     return users
 
 
+# Typical price per person (USD) for each guessed price level, used by demo reviews.
+DEMO_PRICE_CENTER = {1: 12, 2: 22, 3: 42, 4: 75}
+
+
+def demo_price(rng: random.Random, price_level: int) -> int | None:
+    """About 6 in 10 demo reviews say what they paid, near the guessed price level."""
+    if rng.random() > 0.6:
+        return None
+    center = DEMO_PRICE_CENTER.get(price_level, 22)
+    return max(1, round(center * rng.uniform(0.75, 1.3)))
+
+
 def make_demo_reviews(db, reviewers: list) -> int:
     """Give each restaurant without reviews 2-8 demo reviews."""
     reviewed = set(db.scalars(select(Review.restaurant_id).distinct()).all())
@@ -135,6 +147,9 @@ def make_demo_reviews(db, reviewers: list) -> int:
         rng = random.Random("reviews-" + restaurant.id)
         target = rng.uniform(3.4, 4.9)  # this place's "true" quality
         count = rng.randint(2, 8)
+        # Separate random numbers for prices, so stars and texts stay the same as before.
+        price_rng = random.Random("prices-" + restaurant.id)
+        price_level = len(restaurant.price or "$$")
         for reviewer in rng.sample(reviewers, k=count):
             stars = max(3, min(5, round(rng.gauss(target, 0.55))))
             db.add(
@@ -143,6 +158,7 @@ def make_demo_reviews(db, reviewers: list) -> int:
                     user_id=reviewer.id,
                     rating=stars,
                     text=rng.choice(REVIEW_TEXT[stars]),
+                    price_per_person=demo_price(price_rng, price_level),
                     is_demo=True,
                     created_at=now - timedelta(days=rng.uniform(1, 300)),
                 )

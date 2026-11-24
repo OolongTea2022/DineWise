@@ -98,6 +98,7 @@ export default function RestaurantPage() {
                 <span className="dot-sep">{restaurant.price}</span>
                 <span className="dot-sep">{restaurant.categories.join(", ")}</span>
               </div>
+              <p className="price-note">{priceNote(restaurant)}</p>
             </div>
             <div className="title-actions">
               <button
@@ -150,7 +151,12 @@ export default function RestaurantPage() {
                       {new Date(r.created_at).toLocaleDateString()}
                     </span>
                   </div>
-                  <Stars value={r.rating} size={14} />
+                  <div className="review-meta">
+                    <Stars value={r.rating} size={14} />
+                    {r.price_per_person && (
+                      <span className="review-price">${r.price_per_person} per person</span>
+                    )}
+                  </div>
                   <p>{r.text}</p>
                 </li>
               ))}
@@ -279,16 +285,29 @@ function websiteLabel(url) {
   }
 }
 
+// Explains where the "$" level comes from: what reviewers paid, or a guess from the cuisine.
+function priceNote(restaurant) {
+  const count = restaurant.price_report_count;
+  if (restaurant.price_per_person) {
+    return `About $${restaurant.price_per_person} per person (from ${count} ${
+      count === 1 ? "review" : "reviews"
+    })`;
+  }
+  return "Price level is a guess from the cuisine. Add what you paid in your review.";
+}
+
 function ReviewForm({ restaurantId, existing, onSaved }) {
   const { user } = useAuth();
   const [rating, setRating] = useState(existing?.rating || 0);
   const [text, setText] = useState(existing?.text || "");
+  const [price, setPrice] = useState(existing?.price_per_person ?? "");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
   useEffect(() => {
     setRating(existing?.rating || 0);
     setText(existing?.text || "");
+    setPrice(existing?.price_per_person ?? "");
   }, [existing]);
 
   if (!user) {
@@ -311,7 +330,8 @@ function ReviewForm({ restaurantId, existing, onSaved }) {
     setBusy(true);
     setMessage("");
     try {
-      await api.writeReview(restaurantId, { rating, text });
+      const price_per_person = price === "" ? null : Number(price);
+      await api.writeReview(restaurantId, { rating, text, price_per_person });
       setMessage("Thanks! Your review is saved.");
       await onSaved();
     } catch (e) {
@@ -336,6 +356,23 @@ function ReviewForm({ restaurantId, existing, onSaved }) {
         maxLength={2000}
         required
       />
+      <label className="price-input">
+        Price per person
+        <span className="price-field">
+          <span aria-hidden="true">$</span>
+          <input
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={500}
+            step={1}
+            value={price}
+            onChange={(e) => setPrice(e.target.value)}
+            placeholder="optional"
+          />
+        </span>
+        <span className="muted small">What did you pay, with tax and tip?</span>
+      </label>
       <div className="review-form-foot">
         <span className="muted">{message}</span>
         <button className="btn btn-green" disabled={busy}>
