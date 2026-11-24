@@ -1300,6 +1300,133 @@ h3 {
   background: #e08a1e;
 }
 
+/* Live Google data. Kept in its own box, as Google asks. */
+.google-panel {
+  margin: 24px 0;
+  padding: 18px 20px;
+  border: 1px solid var(--soft-line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.google-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.google-head h2 {
+  margin: 0;
+  font-size: 20px;
+}
+
+/* Google's text attribution rules: Roboto or sans-serif, weight 400, 12-16px, #5E5E5E */
+.google-attrib {
+  font-family: Roboto, Arial, sans-serif;
+  font-weight: 400;
+  font-size: 14px;
+  letter-spacing: normal;
+  color: #5e5e5e;
+  white-space: nowrap;
+}
+
+.google-mock {
+  margin: 0 0 10px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #fff4e5;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.google-photo {
+  margin: 0 0 12px;
+}
+
+.google-photo img {
+  display: block;
+  width: 100%;
+  max-height: 320px;
+  object-fit: cover;
+  border-radius: 12px;
+}
+
+.google-photo figcaption {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.google-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.google-hours {
+  margin-top: 10px;
+  font-size: 14px;
+}
+
+.google-hours summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.google-hours ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.google-reviews {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 14px;
+}
+
+.google-reviews li {
+  padding-top: 12px;
+  border-top: 1px solid var(--soft-line);
+}
+
+.google-reviews p {
+  margin: 6px 0 4px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.google-review-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.google-avatar {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.google-avatar.fallback {
+  display: inline-grid;
+  place-items: center;
+  background: var(--soft-line);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.google-author {
+  font-weight: 600;
+  color: var(--ink);
+}
+
 .reviews-section {
   margin-top: 30px;
 }
@@ -1798,7 +1925,7 @@ h3 {
 
 @media (max-width: 900px) {
 
-  /* Phone/tablet: title, then address + map, then reviews */
+  /* Phone/tablet: title, then address + map, then Google, then reviews */
   .restaurant-layout {
     display: flex;
     flex-direction: column;
@@ -1822,8 +1949,13 @@ h3 {
     order: 3;
   }
 
-  .reviews-section {
+  .google-panel {
     order: 4;
+    margin: 0;
+  }
+
+  .reviews-section {
+    order: 5;
     margin-top: 0;
   }
 

@@ -32,9 +32,17 @@ That dataset has no prices, ratings, reviews or photos, so for now:
 - prices and the sample reviews (and so the star ratings) are **demo data**,
 - photos are free **Unsplash** stock photos that match the cuisine (not the real place).
 
-The website says this in the footer and on each restaurant page. When the Yelp key
-arrives, we only need to add a Yelp loader in `backend/app/services/` that fills the same
-`restaurants` table.
+The website says this in the footer and on each restaurant page.
+
+**Live Google data.** 494 restaurants have a Google Place ID. When you open a restaurant
+page, the backend asks Google for its real rating, price, hours, reviews and one photo, and
+shows them in a "From Google" box. Google's terms do not let us store this data, so it is
+fetched each time. Set `GOOGLE_PLACES_MODE` in `backend/.env`:
+
+- `mock` (default): fake Google data, no calls, no cost. Use this for daily work.
+- `live`: real calls (needs `GOOGLE_PLACES_API_KEY`). Our code stops at 600 calls per month
+  for details and 600 for photos, below Google's free 1,000, so it never costs money.
+- `off`: hide the Google box.
 
 ## Quick start (Windows)
 

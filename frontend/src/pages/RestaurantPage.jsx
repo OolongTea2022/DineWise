@@ -12,6 +12,7 @@ import {
 } from "../components/Icons.jsx";
 import MapView from "../components/MapView.jsx";
 import Stars, { StarPicker } from "../components/Stars.jsx";
+import GooglePanel from "../components/GooglePanel.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useCompare } from "../context/CompareContext.jsx";
 
@@ -121,6 +122,8 @@ export default function RestaurantPage() {
               <Link to={`/compare?left=${other.id}&right=${restaurant.id}`}>Compare now →</Link>
             </div>
           )}
+
+          <GooglePanel restaurantId={restaurant.id} />
 
           <section className="reviews-section">
             <h2>Reviews</h2>

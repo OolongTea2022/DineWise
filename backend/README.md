@@ -139,6 +139,7 @@ app/
   scripts/seed.py  Fills the database with restaurants and demo data
 data/              restaurants_seed.json (saved NYC Open Data snapshot)
                    osm_enrichment.json (hours, websites, features from OpenStreetMap)
+                   google_place_ids.json (Google Place IDs; other Google data is never stored)
 alembic/           Migrations
 docker/            Postgres init script (creates the test database)
 tests/             pytest tests (use the *_test database)

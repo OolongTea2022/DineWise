@@ -45,6 +45,16 @@ class Settings(BaseSettings):
     JWT_SECRET: str = "dev-only-secret-change-me-in-env-file"
     JWT_EXPIRE_MINUTES: int = 60 * 24 * 7  # one week
 
+    # --- Google Places API (New) ---
+    # "mock" (default): fake data, no calls, no cost. Use it for daily work.
+    # "live": real calls with GOOGLE_PLACES_API_KEY. "off": hide Google data.
+    GOOGLE_PLACES_MODE: Literal["off", "mock", "live"] = "mock"
+    GOOGLE_PLACES_API_KEY: str | None = None
+    # Our own hard limits per calendar month (UTC). Google's free use is 1,000 per month
+    # for each, so we stop well before that and never pay.
+    GOOGLE_DETAILS_MONTHLY_LIMIT: int = 600
+    GOOGLE_PHOTOS_MONTHLY_LIMIT: int = 600
+
     @property
     def database_url(self) -> URL:
         """Build the SQLAlchemy URL from the DB_* parts.

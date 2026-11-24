@@ -73,6 +73,7 @@ export const api = {
   compare: (params) => request("/restaurants/compare", { params }),
   restaurant: (id) => request(`/restaurants/${encodeURIComponent(id)}`),
   reviews: (id) => request(`/restaurants/${encodeURIComponent(id)}/reviews`),
+  google: (id) => request(`/restaurants/${encodeURIComponent(id)}/google`),
   writeReview: (id, body) =>
     request(`/restaurants/${encodeURIComponent(id)}/reviews`, { method: "POST", body }),
   highlights: () => request("/reviews/highlights"),
