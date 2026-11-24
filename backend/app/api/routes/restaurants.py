@@ -3,6 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Query, status
 
 from app.api.deps import CurrentUser, OptionalUser, SessionDep
+from app.schemas.google import GoogleDetails
 from app.schemas.restaurant import (
     CategoryCount,
     CompareResponse,
@@ -11,7 +12,7 @@ from app.schemas.restaurant import (
     RestaurantSummary,
 )
 from app.schemas.review import ReviewCreate, ReviewOut
-from app.services import restaurant_service, review_service
+from app.services import google_places, restaurant_service, review_service
 
 router = APIRouter()
 
@@ -86,6 +87,15 @@ def restaurant_detail(
     restaurant_id: str, db: SessionDep, user: OptionalUser
 ) -> RestaurantDetail:
     return restaurant_service.get_detail(db, restaurant_id, user)
+
+
+@router.get("/{restaurant_id}/google", response_model=GoogleDetails)
+def restaurant_google(restaurant_id: str, db: SessionDep) -> GoogleDetails:
+    """Live Google rating, price, hours, reviews and photo (never stored).
+
+    Always answers 200. Check `status`: ok, off, no_match, limit or error.
+    """
+    return google_places.get_google_details(db, restaurant_id)
 
 
 @router.get("/{restaurant_id}/reviews", response_model=list[ReviewOut])

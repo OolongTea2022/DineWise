@@ -50,9 +50,9 @@ export default function Footer() {
       </div>
       <div className="footer-note">
         Restaurant names, addresses and health grades are real (NYC Open Data). Opening hours,
-        websites and features are real where OpenStreetMap has them. Prices, star
-        ratings and reviews are demo data for this class project. Photos are stock photos that
-        match the cuisine.
+        websites and features are real where OpenStreetMap has them. The "From Google" box shows
+        live Google data. Our own prices, star ratings and sample reviews are demo data for this
+        class project. Other photos are stock photos that match the cuisine.
       </div>
     </footer>
   );
