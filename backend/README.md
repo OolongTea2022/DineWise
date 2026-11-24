@@ -38,13 +38,51 @@ The defaults work with the local Docker database. Never commit `.env`.
 alembic upgrade head
 ```
 
-**5. Run the API**
+**5. Load the restaurants and demo data**
+
+```bash
+python -m app.scripts.seed
+```
+
+This loads 523 real restaurants from `data/restaurants_seed.json` (NYC Open Data), makes
+demo users and sample reviews, and calculates the star ratings. It is safe to run again.
+The demo login is **demo@dinewise.app / dinewise123**.
+
+To download fresh data from NYC Open Data (needs internet):
+`python -m app.services.nyc_open_data`, then run the seed again.
+
+**6. Run the API**
 
 ```bash
 uvicorn app.main:app --reload
 ```
 
 Open http://localhost:8000/docs. `GET /api/health` should show `"database": "ok"`.
+
+## API overview
+
+All routes start with `/api`. Try them at http://localhost:8000/docs.
+
+| Method and path | What it does | Login? |
+|---|---|---|
+| `GET /restaurants` | Search: `q`, `cuisine`, `min_rating`, `max_price` (1-4), `sort_by` (default, rating, distance, price_asc, price_desc), `lat`/`lon`, `limit`/`offset` | no |
+| `GET /restaurants/categories` | Cuisines and how many places have each | no |
+| `GET /restaurants/nearby` | Store locator: `lat`, `lon`, `radius_km` (closest first) | no |
+| `GET /restaurants/compare` | Compare `left` and `right` restaurant ids | no |
+| `GET /restaurants/{id}` | Details (`is_saved` is true if you saved it) | optional |
+| `GET /restaurants/{id}/reviews` | Reviews for one place | no |
+| `POST /restaurants/{id}/reviews` | Write or update your review `{rating, text}` | yes |
+| `GET /reviews/highlights`, `GET /reviews/recent` | Reviews for the home page and review page | no |
+| `POST /auth/register`, `POST /auth/login` | Get a token | no |
+| `GET /auth/me` | Who is logged in | yes |
+| `GET /me/collection`, `PUT/DELETE /me/collection/{id}` | Saved places (wishlist) | yes |
+
+"Login" means the header `Authorization: Bearer <token>`. In `/docs`, press **Authorize**
+and paste the token from `/auth/login`.
+
+The search, nearby and compare routes use our tested functions in `app/services/search.py`,
+`location.py` and `comparison.py`. `app/services/restaurant_service.py` loads rows from the
+database and passes them to those functions.
 
 ## Daily commands
 
@@ -85,7 +123,7 @@ app/
   api/
     deps.py        Shared dependencies (DB session)
     router.py      Collects all route modules
-    routes/        One file per area (only health.py for now)
+    routes/        One file per area: health, auth, restaurants, reviews, collection
   core/
     config.py      Settings from .env (the DB URL is built from the DB_* parts)
   db/
@@ -94,7 +132,9 @@ app/
   models/          Database tables
   schemas/         API request/response models (the frontend contract)
   crud/            Database reads/writes only
-  services/        Business logic
+  services/        Business logic (+ nyc_open_data.py: loads the real data)
+  scripts/seed.py  Fills the database with restaurants and demo data
+data/              restaurants_seed.json (saved NYC Open Data snapshot)
 alembic/           Migrations
 docker/            Postgres init script (creates the test database)
 tests/             pytest tests (use the *_test database)

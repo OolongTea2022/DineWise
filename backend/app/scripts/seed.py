@@ -1,0 +1,165 @@
+"""Fill the database with restaurants and demo data.
+
+Run inside backend/ (after `alembic upgrade head`):
+
+    python -m app.scripts.seed            # safe to run many times
+    python -m app.scripts.seed --reset    # delete demo reviews first, then make new ones
+
+What it does:
+1. Loads the real restaurants from data/restaurants_seed.json (NYC Open Data).
+2. Creates demo users, including the account for presentations:
+       email: demo@dinewise.app   password: dinewise123
+3. Gives every restaurant a few demo reviews, so search by rating and compare
+   have something to show. Demo reviews are marked is_demo=True and are only
+   3 to 5 stars, because they are made up and are about real places.
+"""
+
+import json
+import random
+import sys
+from datetime import UTC, date, datetime, timedelta
+
+from sqlalchemy import delete, select
+
+from app.crud import restaurant as restaurant_crud
+from app.crud import user as user_crud
+from app.db.session import SessionLocal
+from app.models.restaurant import Restaurant
+from app.models.review import Review
+from app.services.auth_service import hash_password
+from app.services.nyc_open_data import SEED_FILE, photo_urls
+from app.services.review_service import refresh_rating
+
+DEMO_ACCOUNT = ("demo@dinewise.app", "dinewise123", "Demo Student")
+DEMO_REVIEWERS = [
+    "Alex L.", "Maya C.", "Jordan P.", "Priya S.", "Diego R.", "Hana K.",
+    "Sam W.", "Leo Z.", "Chloe M.", "Omar F.", "Grace H.", "Ben T.",
+]  # fmt: skip
+
+REVIEW_TEXT = {
+    5: [
+        "Every detail felt considered. Come for the food, stay for the warm service.",
+        "My new favorite spot near campus. Everything we ordered was great.",
+        "Fresh, fast and friendly. I keep coming back.",
+        "Worth the walk from MetroTech. Big portions and great flavor.",
+        "Perfect place for a study break. Cozy and the staff are so nice.",
+        "Took my friends here after midterms and everyone loved it.",
+        "Simple menu, done really well. Highly recommend.",
+        "Great value for students. I'll be back next week.",
+    ],
+    4: [
+        "Solid choice. Tasty food, a little busy at lunch time.",
+        "Good portions and fair prices. Service was quick.",
+        "Really liked it. The space is small, so go early.",
+        "Nice spot for a quick bite between classes.",
+        "Friendly staff and good food. Would come again.",
+        "Pretty good overall. A few dishes stood out.",
+    ],
+    3: [
+        "Okay for a quick meal. Nothing special, but fine.",
+        "Decent food. It was crowded when I went, so the wait was long.",
+        "Good location. I want to try more of the menu next time.",
+    ],
+}
+
+
+def load_restaurants(db) -> int:
+    data = json.loads(SEED_FILE.read_text(encoding="utf-8"))
+    photo_ids = data.get("photo_ids", {})
+    for item in data["restaurants"]:
+        existing = restaurant_crud.get(db, item["id"])
+        inspection = item.get("inspection_date")
+        values = {
+            "name": item["name"],
+            "categories": item["categories"],
+            "cuisine_raw": item.get("cuisine_raw"),
+            "price": item.get("price"),
+            "address": item.get("address"),
+            "zipcode": item.get("zipcode"),
+            "phone": item.get("phone"),
+            "latitude": item["latitude"],
+            "longitude": item["longitude"],
+            "photos": photo_urls(item.get("photo_group", "restaurant"), photo_ids, item["id"]),
+            "health_grade": item.get("health_grade"),
+            "inspection_date": date.fromisoformat(inspection) if inspection else None,
+            "source": item.get("source", "nyc_open_data"),
+            "source_id": item.get("source_id"),
+        }
+        if existing is None:
+            db.add(Restaurant(id=item["id"], review_count=0, **values))
+        else:
+            for key, value in values.items():
+                setattr(existing, key, value)
+    db.commit()
+    return len(data["restaurants"])
+
+
+def make_users(db) -> list:
+    users = []
+    email, password, name = DEMO_ACCOUNT
+    accounts = [(email, password, name)] + [
+        (f"reviewer{i + 1}@dinewise.app", f"demo-reviewer-{i + 1}", reviewer)
+        for i, reviewer in enumerate(DEMO_REVIEWERS)
+    ]
+    for email, password, name in accounts:
+        user = user_crud.get_by_email(db, email)
+        if user is None:
+            user = user_crud.create(
+                db, email=email, display_name=name, password_hash=hash_password(password)
+            )
+        users.append(user)
+    return users
+
+
+def make_demo_reviews(db, reviewers: list) -> int:
+    """Give each restaurant without reviews 2-8 demo reviews."""
+    reviewed = set(db.scalars(select(Review.restaurant_id).distinct()).all())
+    now = datetime.now(UTC)
+    created = 0
+    for restaurant in db.scalars(select(Restaurant)).all():
+        if restaurant.id in reviewed:
+            continue
+        rng = random.Random("reviews-" + restaurant.id)
+        target = rng.uniform(3.4, 4.9)  # this place's "true" quality
+        count = rng.randint(2, 8)
+        for reviewer in rng.sample(reviewers, k=count):
+            stars = max(3, min(5, round(rng.gauss(target, 0.55))))
+            db.add(
+                Review(
+                    restaurant_id=restaurant.id,
+                    user_id=reviewer.id,
+                    rating=stars,
+                    text=rng.choice(REVIEW_TEXT[stars]),
+                    is_demo=True,
+                    created_at=now - timedelta(days=rng.uniform(1, 300)),
+                )
+            )
+            created += 1
+        db.flush()
+        refresh_rating(db, restaurant)
+    db.commit()
+    return created
+
+
+def main() -> None:
+    reset = "--reset" in sys.argv
+    with SessionLocal() as db:
+        if reset:
+            db.execute(delete(Review).where(Review.is_demo.is_(True)))
+            db.commit()
+            print("Deleted old demo reviews")
+        total = load_restaurants(db)
+        print(f"Restaurants: {total} loaded from {SEED_FILE.name}")
+        users = make_users(db)
+        print(f"Users: {len(users)} ready (demo login: {DEMO_ACCOUNT[0]} / {DEMO_ACCOUNT[1]})")
+        reviews = make_demo_reviews(db, users[1:])
+        print(f"Demo reviews: {reviews} added")
+        if reset:
+            for restaurant in db.scalars(select(Restaurant)).all():
+                refresh_rating(db, restaurant)
+            db.commit()
+    print("Done.")
+
+
+if __name__ == "__main__":
+    main()

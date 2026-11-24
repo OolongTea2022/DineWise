@@ -33,3 +33,6 @@ dist/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Local dev logs (start-dev.bat)
+.dev-logs/

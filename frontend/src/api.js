@@ -1,0 +1,106 @@
+// All calls to the DineWise backend live here.
+// The Vite dev server forwards /api to FastAPI (see vite.config.js).
+
+const TOKEN_KEY = "dinewise_token";
+
+export function getToken() {
+  try {
+    return localStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setToken(token) {
+  try {
+    if (token) localStorage.setItem(TOKEN_KEY, token);
+    else localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    // Private mode: the login just lasts until the page is closed.
+  }
+}
+
+async function request(path, { method = "GET", body, params } = {}) {
+  let url = "/api" + path;
+  if (params) {
+    const search = new URLSearchParams();
+    for (const [key, value] of Object.entries(params)) {
+      if (value !== undefined && value !== null && value !== "") search.set(key, value);
+    }
+    const text = search.toString();
+    if (text) url += "?" + text;
+  }
+  const headers = {};
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+
+  let response;
+  try {
+    response = await fetch(url, {
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new ApiError("Cannot reach the server. Is the backend running?", 0);
+  }
+  if (response.status === 204) return null;
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    let message = `Something went wrong (${response.status})`;
+    if (!data && response.status >= 500) {
+      message = "Cannot reach the backend. Is the API running on port 8000?";
+    }
+    if (data && typeof data.detail === "string") message = data.detail;
+    else if (data && Array.isArray(data.detail)) message = data.detail.map((d) => d.msg).join(", ");
+    throw new ApiError(message, response.status);
+  }
+  return data;
+}
+
+export class ApiError extends Error {
+  constructor(message, status) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export const api = {
+  search: (params) => request("/restaurants", { params }),
+  categories: () => request("/restaurants/categories"),
+  nearby: (params) => request("/restaurants/nearby", { params }),
+  compare: (params) => request("/restaurants/compare", { params }),
+  restaurant: (id) => request(`/restaurants/${encodeURIComponent(id)}`),
+  reviews: (id) => request(`/restaurants/${encodeURIComponent(id)}/reviews`),
+  writeReview: (id, body) =>
+    request(`/restaurants/${encodeURIComponent(id)}/reviews`, { method: "POST", body }),
+  highlights: () => request("/reviews/highlights"),
+  recentReviews: (limit = 30) => request("/reviews/recent", { params: { limit } }),
+  register: (body) => request("/auth/register", { method: "POST", body }),
+  login: (body) => request("/auth/login", { method: "POST", body }),
+  me: () => request("/auth/me"),
+  collection: () => request("/me/collection"),
+  save: (id) => request(`/me/collection/${encodeURIComponent(id)}`, { method: "PUT" }),
+  unsave: (id) => request(`/me/collection/${encodeURIComponent(id)}`, { method: "DELETE" }),
+};
+
+// Places the user can pick on the map (no GPS needed for the demo).
+export const PLACES = [
+  { name: "NYU Tandon (MetroTech)", latitude: 40.6942, longitude: -73.9866 },
+  { name: "Brooklyn Bridge Park", latitude: 40.7003, longitude: -73.9967 },
+  { name: "Barclays Center", latitude: 40.6826, longitude: -73.9754 },
+  { name: "Brooklyn Heights", latitude: 40.6959, longitude: -73.9937 },
+];
+export const DEFAULT_PLACE = PLACES[0];
+
+export function formatDistance(km) {
+  if (km === null || km === undefined) return "";
+  if (km < 1) return `${Math.round(km * 1000)} m`;
+  return `${km.toFixed(1)} km`;
+}
+
+export function photoUrl(url, width = 900) {
+  if (!url) return null;
+  return url.replace(/w=\d+/, `w=${width}`);
+}

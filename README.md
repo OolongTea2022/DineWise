@@ -1,2 +1,61 @@
 # DineWise
-DineWise project developed by Five Guys
+
+DineWise is a website to **search, compare, and review restaurants** near NYU Tandon
+(Downtown Brooklyn). Project by Team Five Guys for the NYU Tandon LeetCode Bootcamp (Fall 2026).
+
+Design (Figma): https://www.figma.com/design/M8YoDcJwwSCr9QG5kgsGhe/DineWise?node-id=0-1&t=xR7gSzFbOstPxEDf-1
+
+## What you can do
+
+- **Search and filter**: search by name or cuisine, filter by cuisine, rating and price, sort
+  by rating, price or distance.
+- **Store locator** (`discover` page): pick a starting point and a distance, and see the
+  places on a map, closest first.
+- **Compare**: press "Compare" on two restaurants and see rating, price, number of reviews
+  and distance side by side.
+- **Restaurant page**: photos, address, phone, NYC health grade, map and reviews.
+- **Accounts**: sign up / log in, write reviews, save places to your collection.
+
+## Where the data comes from
+
+The Yelp API key is not ready yet, so we use real data from
+[NYC Open Data](https://data.cityofnewyork.us/Health/DOHMH-New-York-City-Restaurant-Inspection-Results/43nn-pn8j):
+523 real restaurants within 1.3 km of NYU Tandon, with real names, addresses, phone
+numbers, cuisines, map locations and health grades.
+
+That dataset has no prices, ratings, reviews or photos, so for now:
+
+- prices and the sample reviews (and so the star ratings) are **demo data**,
+- photos are free **Unsplash** stock photos that match the cuisine (not the real place).
+
+The website says this in the footer and on each restaurant page. When the Yelp key
+arrives, we only need to add a Yelp loader in `backend/app/services/` that fills the same
+`restaurants` table.
+
+## Quick start (Windows)
+
+You need: **Python 3.11+**, **Node.js 18+** and **Docker Desktop** (running).
+
+Double-click **`start-dev.bat`** in this folder (or run it in a terminal). It will:
+
+1. install the Python packages (in `backend/.venv`),
+2. start the Postgres database with Docker,
+3. create the tables and load the restaurants,
+4. install the frontend packages,
+5. open two windows (API and website) and open http://localhost:5173 in your browser.
+
+Demo account: **demo@dinewise.app / dinewise123**
+
+If something fails, read `.dev-logs/setup.log`.
+
+On Mac / Linux, or to do it step by step, see [backend/README.md](backend/README.md) and
+[frontend/README.md](frontend/README.md).
+
+## Project layout
+
+```
+backend/    FastAPI + SQLAlchemy + PostgreSQL (the API)
+frontend/   React + Vite (the website)
+start-dev.bat   one-click setup and start (Windows)
+AGENTS.md   rules for AI coding tools and for us
+```

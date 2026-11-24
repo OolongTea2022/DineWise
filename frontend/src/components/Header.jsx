@@ -1,0 +1,70 @@
+import { useEffect, useRef, useState } from "react";
+import { Link, NavLink, useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext.jsx";
+import { ForkMark } from "./Logo.jsx";
+
+export default function Header() {
+  const { user, logout } = useAuth();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef(null);
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const close = (event) => {
+      if (menuRef.current && !menuRef.current.contains(event.target)) setMenuOpen(false);
+    };
+    document.addEventListener("click", close);
+    return () => document.removeEventListener("click", close);
+  }, []);
+
+  const initials = user
+    ? user.display_name
+        .split(" ")
+        .map((w) => w[0])
+        .join("")
+        .slice(0, 2)
+        .toUpperCase()
+    : "";
+
+  return (
+    <header className="site-header">
+      <div className="header-inner">
+        <Link to="/" className="header-logo" aria-label="DineWise home">
+          <ForkMark size={34} />
+        </Link>
+        <nav className="header-nav">
+          <NavLink to="/discover">discover</NavLink>
+          <NavLink to="/collection">collection</NavLink>
+          <NavLink to="/review">review</NavLink>
+        </nav>
+        <div className="header-user" ref={menuRef}>
+          <button
+            className={`avatar ${user ? "signed-in" : ""}`}
+            onClick={() => (user ? setMenuOpen((o) => !o) : navigate("/login"))}
+            aria-label={user ? "Account menu" : "Log in"}
+            title={user ? user.display_name : "Log in"}
+          >
+            {initials}
+          </button>
+          {menuOpen && user && (
+            <div className="user-menu">
+              <div className="user-menu-name">{user.display_name}</div>
+              <div className="user-menu-email">{user.email}</div>
+              <Link to="/collection" onClick={() => setMenuOpen(false)}>
+                My collection
+              </Link>
+              <button
+                onClick={() => {
+                  logout();
+                  setMenuOpen(false);
+                }}
+              >
+                Log out
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+}

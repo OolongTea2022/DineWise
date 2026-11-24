@@ -1,0 +1,265 @@
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { api, formatDistance, photoUrl } from "../api.js";
+import { CompareIcon, HeartIcon, PhoneIcon, PinIcon, ShieldIcon } from "../components/Icons.jsx";
+import MapView from "../components/MapView.jsx";
+import Stars, { StarPicker } from "../components/Stars.jsx";
+import { useAuth } from "../context/AuthContext.jsx";
+import { useCompare } from "../context/CompareContext.jsx";
+
+export default function RestaurantPage() {
+  const { id } = useParams();
+  const { user } = useAuth();
+  const { toggle, isPicked, picked } = useCompare();
+  const navigate = useNavigate();
+
+  const [restaurant, setRestaurant] = useState(null);
+  const [reviews, setReviews] = useState([]);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  function loadAll() {
+    return Promise.all([api.restaurant(id), api.reviews(id)])
+      .then(([r, list]) => {
+        setRestaurant(r);
+        setReviews(list);
+      })
+      .catch((e) => setError(e.message));
+  }
+
+  useEffect(() => {
+    setRestaurant(null);
+    setError("");
+    loadAll();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, user]);
+
+  async function toggleSave() {
+    if (!user) {
+      navigate("/login", { state: { from: `/restaurant/${id}` } });
+      return;
+    }
+    setSaving(true);
+    try {
+      if (restaurant.is_saved) await api.unsave(id);
+      else await api.save(id);
+      setRestaurant((r) => ({ ...r, is_saved: !r.is_saved }));
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (error && !restaurant) {
+    return (
+      <div className="page">
+        <p className="error">{error}</p>
+        <Link to="/">Back to search</Link>
+      </div>
+    );
+  }
+  if (!restaurant) return <div className="page loading-page">Loading...</div>;
+
+  const photos = restaurant.photos.length ? restaurant.photos : [null];
+  const picked2 = isPicked(restaurant.id);
+  const other = picked.find((p) => p.id !== restaurant.id);
+  const myReview = user ? reviews.find((r) => r.author.id === user.id) : null;
+
+  return (
+    <div className="page restaurant">
+      <div className={`gallery count-${Math.min(photos.length, 3)}`}>
+        {photos.slice(0, 3).map((p, i) =>
+          p ? (
+            <img key={p} src={photoUrl(p, i === 0 ? 1200 : 700)} alt="" />
+          ) : (
+            <div key={i} className="photo-fallback" />
+          ),
+        )}
+      </div>
+      <p className="photo-note">Example photos for this cuisine (from Unsplash)</p>
+
+      <div className="restaurant-layout">
+        <div className="restaurant-main">
+          <div className="restaurant-title">
+            <div>
+              <h1>{restaurant.name}</h1>
+              <div className="restaurant-sub">
+                <Stars value={restaurant.rating} size={18} showNumber count={restaurant.review_count} />
+                <span className="dot-sep">{restaurant.price}</span>
+                <span className="dot-sep">{restaurant.categories.join(", ")}</span>
+              </div>
+            </div>
+            <div className="title-actions">
+              <button
+                className={`icon-btn ${restaurant.is_saved ? "saved" : ""}`}
+                onClick={toggleSave}
+                disabled={saving}
+                aria-pressed={restaurant.is_saved}
+              >
+                <HeartIcon filled={restaurant.is_saved} />
+                {restaurant.is_saved ? "Saved" : "Save"}
+              </button>
+              <button className={`icon-btn ${picked2 ? "on" : ""}`} onClick={() => toggle(restaurant)}>
+                <CompareIcon />
+                {picked2 ? "In compare" : "Compare"}
+              </button>
+            </div>
+          </div>
+
+          {other && picked2 && (
+            <div className="notice">
+              Ready to compare with <strong>{other.name}</strong>.{" "}
+              <Link to={`/compare?left=${other.id}&right=${restaurant.id}`}>Compare now →</Link>
+            </div>
+          )}
+
+          <section className="reviews-section">
+            <h2>Reviews</h2>
+            <ReviewForm
+              restaurantId={restaurant.id}
+              existing={myReview}
+              onSaved={loadAll}
+            />
+            {reviews.length === 0 && <p className="empty">No reviews yet. Be the first!</p>}
+            <ul className="review-list">
+              {reviews.map((r) => (
+                <li key={r.id} className="review">
+                  <div className="review-head">
+                    <span className="mini-avatar">
+                      {r.author.display_name
+                        .split(" ")
+                        .map((w) => w[0])
+                        .join("")
+                        .slice(0, 2)}
+                    </span>
+                    <strong>{r.author.display_name}</strong>
+                    {r.is_demo && <span className="badge">sample</span>}
+                    <span className="muted review-date">
+                      {new Date(r.created_at).toLocaleDateString()}
+                    </span>
+                  </div>
+                  <Stars value={r.rating} size={14} />
+                  <p>{r.text}</p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
+
+        <aside className="restaurant-side">
+          <div className="info-card">
+            <div className="info-line">
+              <PinIcon />
+              <div>
+                {restaurant.address}
+                {restaurant.distance_km != null && (
+                  <div className="muted">{formatDistance(restaurant.distance_km)} away</div>
+                )}
+              </div>
+            </div>
+            {restaurant.phone && (
+              <div className="info-line">
+                <PhoneIcon />
+                <a href={`tel:${restaurant.phone}`}>{restaurant.phone}</a>
+              </div>
+            )}
+            {restaurant.health_grade && (
+              <div className="info-line">
+                <ShieldIcon />
+                <div>
+                  <span className={`grade grade-${restaurant.health_grade}`}>
+                    {restaurant.health_grade}
+                  </span>{" "}
+                  NYC health grade
+                  {restaurant.inspection_date && (
+                    <div className="muted">
+                      Inspected {new Date(restaurant.inspection_date).toLocaleDateString()}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+            <MapView
+              center={{ latitude: restaurant.latitude, longitude: restaurant.longitude }}
+              restaurants={[restaurant]}
+              activeId={restaurant.id}
+              height={220}
+              zoom={16}
+            />
+            <a className="btn btn-outline full" href={restaurant.map_url} target="_blank" rel="noreferrer">
+              Open in Google Maps
+            </a>
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+function ReviewForm({ restaurantId, existing, onSaved }) {
+  const { user } = useAuth();
+  const [rating, setRating] = useState(existing?.rating || 0);
+  const [text, setText] = useState(existing?.text || "");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    setRating(existing?.rating || 0);
+    setText(existing?.text || "");
+  }, [existing]);
+
+  if (!user) {
+    return (
+      <div className="review-form login-hint">
+        <Link to="/login" state={{ from: `/restaurant/${restaurantId}` }}>
+          Log in
+        </Link>{" "}
+        to write a review.
+      </div>
+    );
+  }
+
+  async function submit(event) {
+    event.preventDefault();
+    if (!rating) {
+      setMessage("Please pick 1 to 5 stars.");
+      return;
+    }
+    setBusy(true);
+    setMessage("");
+    try {
+      await api.writeReview(restaurantId, { rating, text });
+      setMessage("Thanks! Your review is saved.");
+      await onSaved();
+    } catch (e) {
+      setMessage(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="review-form" onSubmit={submit}>
+      <div className="review-form-head">
+        <strong>{existing ? "Update your review" : "Write a review"}</strong>
+        <StarPicker value={rating} onChange={setRating} />
+      </div>
+      <textarea
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        placeholder="What did you eat? How was the service?"
+        rows={3}
+        minLength={3}
+        maxLength={2000}
+        required
+      />
+      <div className="review-form-foot">
+        <span className="muted">{message}</span>
+        <button className="btn btn-green" disabled={busy}>
+          {busy ? "Saving..." : existing ? "Update" : "Post review"}
+        </button>
+      </div>
+    </form>
+  );
+}

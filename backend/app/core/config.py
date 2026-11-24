@@ -40,6 +40,11 @@ class Settings(BaseSettings):
     DB_ECHO: bool = False
     TEST_DB_NAME: str = "dinewise_test"
 
+    # --- Login tokens (JWT) ---
+    # Change JWT_SECRET in .env. Anyone who knows it can make valid tokens.
+    JWT_SECRET: str = "dev-only-secret-change-me-in-env-file"
+    JWT_EXPIRE_MINUTES: int = 60 * 24 * 7  # one week
+
     @property
     def database_url(self) -> URL:
         """Build the SQLAlchemy URL from the DB_* parts.
