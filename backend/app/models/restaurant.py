@@ -2,7 +2,7 @@
 
 from datetime import date, datetime
 
-from sqlalchemy import JSON, Date, DateTime, Float, Integer, String, func
+from sqlalchemy import JSON, Date, DateTime, Float, Integer, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -24,6 +24,14 @@ class Restaurant(Base):
     longitude: Mapped[float] = mapped_column(Float)
     photos: Mapped[list[str]] = mapped_column(JSON, default=list)
     health_grade: Mapped[str | None] = mapped_column(String(2))
+    # From OpenStreetMap (see services/osm_data.py). Empty if OSM has no match.
+    opening_hours: Mapped[str | None] = mapped_column(String(255))  # OSM format
+    website: Mapped[str | None] = mapped_column(String(300))
+    features: Mapped[list[str]] = mapped_column(JSON, default=list, server_default="[]")
+    osm_id: Mapped[str | None] = mapped_column(String(32))  # like "node/123"
+    # Google Place ID (see services/google_place_ids.py). Used to ask Google for live details.
+    # Text, not String(n): Google says Place IDs have no fixed maximum length.
+    google_place_id: Mapped[str | None] = mapped_column(Text)
     inspection_date: Mapped[date | None] = mapped_column(Date)
     # Average of the reviews table. Updated every time a review is saved.
     rating: Mapped[float | None] = mapped_column(Float)

@@ -23,6 +23,10 @@ The Yelp API key is not ready yet, so we use real data from
 523 real restaurants within 1.3 km of NYU Tandon, with real names, addresses, phone
 numbers, cuisines, map locations and health grades.
 
+Opening hours, websites and features (vegetarian, outdoor seating, Wi-Fi, ...) come from
+[OpenStreetMap](https://www.openstreetmap.org/copyright) for the places it knows
+(about two thirds of them). © OpenStreetMap contributors.
+
 That dataset has no prices, ratings, reviews or photos, so for now:
 
 - prices and the sample reviews (and so the star ratings) are **demo data**,

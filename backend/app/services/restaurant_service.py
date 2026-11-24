@@ -183,6 +183,9 @@ def get_detail(db: Session, restaurant_id: str, user: User | None) -> Restaurant
         source=restaurant.source,
         map_url=f"https://www.google.com/maps/search/?api=1&query={map_query}",
         is_saved=is_saved,
+        opening_hours=restaurant.opening_hours,
+        website=restaurant.website,
+        features=list(restaurant.features or []),
     )
 
 

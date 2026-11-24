@@ -24,6 +24,10 @@ SAMPLE = [
         rating=4.5,
         review_count=10,
         source="test",
+        opening_hours="Mo-Su 11:00-22:00",
+        website="https://example.com",
+        features=["vegetarian", "takeout"],
+        osm_id="node/1",
     ),
     Restaurant(
         id="t-sushi",
@@ -139,6 +143,19 @@ def test_detail_and_404(client, restaurants):
     assert body["photo"] == "https://example.com/pizza.jpg"
     assert body["is_saved"] is False
     assert client.get("/api/restaurants/nope").status_code == 404
+
+
+def test_detail_has_osm_fields(client, restaurants):
+    pizza = client.get("/api/restaurants/t-pizza").json()
+    assert pizza["opening_hours"] == "Mo-Su 11:00-22:00"
+    assert pizza["website"] == "https://example.com"
+    assert pizza["features"] == ["vegetarian", "takeout"]
+
+    # A place with no OSM match still works, with empty values.
+    sushi = client.get("/api/restaurants/t-sushi").json()
+    assert sushi["opening_hours"] is None
+    assert sushi["website"] is None
+    assert sushi["features"] == []
 
 
 def test_compare(client, restaurants):

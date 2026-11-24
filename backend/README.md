@@ -51,6 +51,9 @@ The demo login is **demo@dinewise.app / dinewise123**.
 To download fresh data from NYC Open Data (needs internet):
 `python -m app.services.nyc_open_data`, then run the seed again.
 
+To refresh opening hours, websites and features from OpenStreetMap (needs internet):
+`python -m app.services.osm_data`, then run the seed again. It prints how many places matched.
+
 **6. Run the API**
 
 ```bash
@@ -135,6 +138,7 @@ app/
   services/        Business logic (+ nyc_open_data.py: loads the real data)
   scripts/seed.py  Fills the database with restaurants and demo data
 data/              restaurants_seed.json (saved NYC Open Data snapshot)
+                   osm_enrichment.json (hours, websites, features from OpenStreetMap)
 alembic/           Migrations
 docker/            Postgres init script (creates the test database)
 tests/             pytest tests (use the *_test database)

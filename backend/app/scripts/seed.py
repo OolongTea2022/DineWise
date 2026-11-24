@@ -6,7 +6,10 @@ Run inside backend/ (after `alembic upgrade head`):
     python -m app.scripts.seed --reset    # delete demo reviews first, then make new ones
 
 What it does:
-1. Loads the real restaurants from data/restaurants_seed.json (NYC Open Data).
+1. Loads the real restaurants from data/restaurants_seed.json (NYC Open Data),
+   plus opening hours, websites and features from data/osm_enrichment.json
+   (OpenStreetMap, made by `python -m app.services.osm_data`), and Google Place IDs
+   from data/google_place_ids.json (made by `python -m app.services.google_place_ids`).
 2. Creates demo users, including the account for presentations:
        email: demo@dinewise.app   password: dinewise123
 3. Gives every restaurant a few demo reviews, so search by rating and compare
@@ -27,7 +30,9 @@ from app.db.session import SessionLocal
 from app.models.restaurant import Restaurant
 from app.models.review import Review
 from app.services.auth_service import hash_password
+from app.services.google_place_ids import load_place_ids
 from app.services.nyc_open_data import SEED_FILE, photo_urls
+from app.services.osm_data import load_osm_file
 from app.services.review_service import refresh_rating
 
 DEMO_ACCOUNT = ("demo@dinewise.app", "dinewise123", "Demo Student")
@@ -66,7 +71,10 @@ REVIEW_TEXT = {
 def load_restaurants(db) -> int:
     data = json.loads(SEED_FILE.read_text(encoding="utf-8"))
     photo_ids = data.get("photo_ids", {})
+    osm_matches = load_osm_file()
+    google_ids = load_place_ids()
     for item in data["restaurants"]:
+        osm = osm_matches.get(item["id"], {})
         existing = restaurant_crud.get(db, item["id"])
         inspection = item.get("inspection_date")
         values = {
@@ -82,6 +90,11 @@ def load_restaurants(db) -> int:
             "photos": photo_urls(item.get("photo_group", "restaurant"), photo_ids, item["id"]),
             "health_grade": item.get("health_grade"),
             "inspection_date": date.fromisoformat(inspection) if inspection else None,
+            "opening_hours": osm.get("opening_hours"),
+            "website": osm.get("website"),
+            "features": osm.get("features", []),
+            "osm_id": osm.get("osm_id"),
+            "google_place_id": google_ids.get(item["id"]),
             "source": item.get("source", "nyc_open_data"),
             "source_id": item.get("source_id"),
         }

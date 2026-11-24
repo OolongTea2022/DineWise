@@ -7,8 +7,9 @@ Every team member's AI tool should follow it. Keep it short and up to date.
 
 DineWise is a web app to search, compare, and review restaurants.
 It is a group project for the NYU Tandon LeetCode Bootcamp (Fall 2026).
-Restaurant data comes from NYC Open Data for now (see `backend/app/services/nyc_open_data.py`);
-Yelp can be added later as another loader that fills the same `restaurants` table.
+Restaurant data comes from NYC Open Data (see `backend/app/services/nyc_open_data.py`), plus
+opening hours, websites and features from OpenStreetMap (`backend/app/services/osm_data.py`).
+Both are saved as files in `backend/data/` and loaded by the seed script.
 
 - `backend/`: FastAPI + SQLAlchemy 2.0 (sync) + Alembic + PostgreSQL. Python 3.11+.
   Login is our own (users table + JWT), not Firebase.
