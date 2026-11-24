@@ -1,7 +1,15 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, formatDistance, photoUrl } from "../api.js";
-import { CompareIcon, HeartIcon, PhoneIcon, PinIcon, ShieldIcon } from "../components/Icons.jsx";
+import {
+  ClockIcon,
+  CompareIcon,
+  GlobeIcon,
+  HeartIcon,
+  PhoneIcon,
+  PinIcon,
+  ShieldIcon,
+} from "../components/Icons.jsx";
 import MapView from "../components/MapView.jsx";
 import Stars, { StarPicker } from "../components/Stars.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
@@ -164,6 +172,41 @@ export default function RestaurantPage() {
                 <a href={`tel:${restaurant.phone}`}>{restaurant.phone}</a>
               </div>
             )}
+            {restaurant.opening_hours && (
+              <div className="info-line">
+                <ClockIcon />
+                <ul className="hours-list">
+                  {hoursLines(restaurant.opening_hours).map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {restaurant.website && (
+              <div className="info-line">
+                <GlobeIcon />
+                <a href={restaurant.website} target="_blank" rel="noreferrer" className="website-link">
+                  {websiteLabel(restaurant.website)}
+                </a>
+              </div>
+            )}
+            {restaurant.features?.length > 0 && (
+              <div className="feature-chips">
+                {restaurant.features.map((feature) => (
+                  <span key={feature} className="feature-chip">
+                    {FEATURE_LABELS[feature] || feature}
+                  </span>
+                ))}
+              </div>
+            )}
+            {(restaurant.opening_hours || restaurant.website || restaurant.features?.length > 0) && (
+              <div className="muted small">
+                Hours and details: ©{" "}
+                <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
+                  OpenStreetMap contributors
+                </a>
+              </div>
+            )}
             {restaurant.health_grade && (
               <div className="info-line">
                 <ShieldIcon />
@@ -195,6 +238,42 @@ export default function RestaurantPage() {
       </div>
     </div>
   );
+}
+
+const FEATURE_LABELS = {
+  vegetarian: "Vegetarian options",
+  vegan: "Vegan options",
+  outdoor_seating: "Outdoor seating",
+  takeout: "Takeout",
+  delivery: "Delivery",
+  wheelchair: "Wheelchair access",
+  wifi: "Wi-Fi",
+};
+
+const DAY_NAMES = { Mo: "Mon", Tu: "Tue", We: "Wed", Th: "Thu", Fr: "Fri", Sa: "Sat", Su: "Sun", PH: "Holidays" };
+
+// OSM hours look like "Mo-Fr 11:00-22:00; Sa,Su 12:00-23:00".
+// Show one line per group of days, with easy day names.
+function hoursLines(text) {
+  return text
+    .split(/;\s*|,\s+(?=(?:Mo|Tu|We|Th|Fr|Sa|Su|PH)\b)/)
+    .map((part) =>
+      part
+        .trim()
+        .replace(/\b(Mo|Tu|We|Th|Fr|Sa|Su|PH)\b/g, (day) => DAY_NAMES[day])
+        .replace(/\boff\b/g, "closed")
+        .replace(/,(?=\d)/g, ", ")
+    )
+    .filter(Boolean);
+}
+
+// "https://www.example.com/menu" -> "example.com"
+function websiteLabel(url) {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
 }
 
 function ReviewForm({ restaurantId, existing, onSaved }) {

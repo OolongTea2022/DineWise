@@ -34,6 +34,10 @@ class RestaurantDetail(RestaurantSummary):
     source: str
     map_url: str
     is_saved: bool = False  # True if the logged-in user saved it
+    # From OpenStreetMap. Missing for places OSM does not have.
+    opening_hours: str | None = None  # OSM format, like "Mo-Fr 11:00-22:00; Sa 12:00-23:00"
+    website: str | None = None
+    features: list[str] = []  # like "vegetarian", "outdoor_seating", "wifi"
 
 
 class RestaurantSearchResponse(BaseModel):

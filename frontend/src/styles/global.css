@@ -1251,6 +1251,32 @@ h3 {
   color: var(--green);
 }
 
+.hours-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.website-link {
+  overflow-wrap: anywhere;
+}
+
+.feature-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.feature-chip {
+  border: 1px solid var(--soft-line);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--green-dark);
+  background: var(--bg);
+}
+
 .info-card .map-wrap {
   border-radius: 12px;
 }

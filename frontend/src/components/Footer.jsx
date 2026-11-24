@@ -27,6 +27,9 @@ export default function Footer() {
           >
             Data: NYC Open Data
           </a>
+          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
+            Hours: © OpenStreetMap contributors
+          </a>
           <a href="https://unsplash.com" target="_blank" rel="noreferrer">
             Photos: Unsplash
           </a>
@@ -46,7 +49,8 @@ export default function Footer() {
         </div>
       </div>
       <div className="footer-note">
-        Restaurant names, addresses and health grades are real (NYC Open Data). Prices, star
+        Restaurant names, addresses and health grades are real (NYC Open Data). Opening hours,
+        websites and features are real where OpenStreetMap has them. Prices, star
         ratings and reviews are demo data for this class project. Photos are stock photos that
         match the cuisine.
       </div>
