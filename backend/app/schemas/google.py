@@ -5,6 +5,7 @@ saved. The frontend must show "Google Maps", each review's author, and the photo
 author next to this data.
 """
 
+from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel
@@ -34,6 +35,7 @@ class GoogleReview(BaseModel):
 class GooglePhoto(BaseModel):
     url: str  # a short-lived image link from Google
     authors: list[GoogleAuthor] = []
+    maps_url: str | None = None  # this photo on Google Maps
 
 
 class GoogleDetails(BaseModel):
@@ -46,4 +48,21 @@ class GoogleDetails(BaseModel):
     website: str | None = None
     maps_url: str | None = None  # this place on Google Maps
     reviews: list[GoogleReview] = []
-    photo: GooglePhoto | None = None
+    photo: GooglePhoto | None = None  # the first of `photos` (kept for older code)
+    photos: list[GooglePhoto] = []  # up to GOOGLE_PHOTOS_PER_VIEW real photos
+
+
+class UsageCount(BaseModel):
+    used: int
+    limit: int  # our own limit; we stop calling Google here
+    google_free: int  # Google's free calls per month for this kind
+
+
+class GoogleUsage(BaseModel):
+    """How many Google calls we made this month. Only "live" mode makes calls."""
+
+    mode: str
+    month: str  # like "2026-11" (Pacific time)
+    resets_at: datetime  # start of next month
+    place_details: UsageCount
+    place_photo: UsageCount

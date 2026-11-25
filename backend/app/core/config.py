@@ -50,10 +50,13 @@ class Settings(BaseSettings):
     # "live": real calls with GOOGLE_PLACES_API_KEY. "off": hide Google data.
     GOOGLE_PLACES_MODE: Literal["off", "mock", "live"] = "mock"
     GOOGLE_PLACES_API_KEY: str | None = None
-    # Our own hard limits per calendar month (UTC). Google's free use is 1,000 per month
-    # for each, so we stop well before that and never pay.
+    # Our own hard limits per calendar month (Pacific time, the latest US month start,
+    # so we never start counting a new month before Google does).
+    # Google's free use is 1,000 per month for each, so we stop before that and never pay.
     GOOGLE_DETAILS_MONTHLY_LIMIT: int = 600
-    GOOGLE_PHOTOS_MONTHLY_LIMIT: int = 600
+    GOOGLE_PHOTOS_MONTHLY_LIMIT: int = 900
+    # Photos shown at the top of a restaurant page. Each photo is one call.
+    GOOGLE_PHOTOS_PER_VIEW: int = 3
 
     @property
     def database_url(self) -> URL:
