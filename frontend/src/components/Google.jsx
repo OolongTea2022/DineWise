@@ -39,6 +39,15 @@ export function useGoogle(restaurantId) {
   return google;
 }
 
+// "3 hours ago" when the backend sent a saved copy (GOOGLE_CACHE_ENABLED), else "".
+function savedAgo(google) {
+  if (!google?.cached_at) return "";
+  const minutes = Math.max(0, Math.round((Date.now() - new Date(google.cached_at)) / 60000));
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.round(minutes / 60);
+  return `${hours} ${hours === 1 ? "hour" : "hours"} ago`;
+}
+
 // "Google Maps" text in the style Google asks for.
 export function GoogleMapsLabel() {
   return (
@@ -67,7 +76,7 @@ export function GoogleRatingChip({ google }) {
 }
 
 // Real photos at the top of the page. Each photo links to Google Maps and credits its author.
-export function GooglePhotoGallery({ photos }) {
+export function GooglePhotoGallery({ photos, google }) {
   const shown = photos.slice(0, 3);
   return (
     <>
@@ -97,6 +106,7 @@ export function GooglePhotoGallery({ photos }) {
       </div>
       <p className="photo-note">
         Photos from <GoogleMapsLabel />. Click a photo to see it on Google Maps.
+        {google?.cached_at && ` Saved ${savedAgo(google)}.`}
       </p>
     </>
   );
@@ -110,6 +120,7 @@ export function GoogleReviews({ google }) {
         <strong>Reviews from Google</strong>
         <GoogleMapsLabel />
       </div>
+      {google.cached_at && <p className="muted small">Saved copy from {savedAgo(google)}.</p>}
       {google.is_mock && (
         <p className="google-mock">Mock data for development. No real Google calls were made.</p>
       )}

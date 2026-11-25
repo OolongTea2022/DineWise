@@ -119,7 +119,7 @@ export default function RestaurantPage() {
   return (
     <div className="page restaurant">
       {googlePhotos.length > 0 ? (
-        <GooglePhotoGallery photos={googlePhotos} />
+        <GooglePhotoGallery photos={googlePhotos} google={google} />
       ) : google === null && !stopWaiting ? (
         <>
           <div className="gallery count-3 loading-gallery">

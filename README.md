@@ -57,7 +57,6 @@ page, the backend asks Google for its real rating, reviews, hours and up to 3 ph
 - the "Reviews" section has two tabs: **DineWise** (our reviews, you can write one) and
   **Google** (up to 5 reviews from Google, in their own box).
 
-Google's terms do not let us store this data, so it is fetched each time the page opens.
 Set `GOOGLE_PLACES_MODE` in `backend/.env`:
 
 - `mock` (default): fake Google data, no calls, no cost. Use this for daily work.
@@ -69,6 +68,14 @@ Set `GOOGLE_PLACES_MODE` in `backend/.env`:
 
 See how many calls are used this month: http://localhost:8000/api/google/usage
 (the count starts again on the 1st of each month, Pacific time).
+
+**Cache.** With `GOOGLE_CACHE_ENABLED=true` (the default), the backend saves Google's answer
+and downloads its photos for `GOOGLE_CACHE_HOURS` (24). Opening the same restaurant again in
+that time makes no Google calls; the page says "Saved ... ago". Photos are saved in
+`backend/cache/google_photos/` (ignored by git) and served at `/api/google/photos/...`.
+Google's terms only allow saving Place IDs, so this cache is for our class project only:
+set `GOOGLE_CACHE_ENABLED=false` to fetch everything live each time, and run
+`python -m app.scripts.clear_google_cache` (inside `backend/`) to delete what was saved.
 
 ## Quick start (Windows)
 

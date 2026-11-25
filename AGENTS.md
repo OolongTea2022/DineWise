@@ -11,7 +11,9 @@ Restaurant data comes from NYC Open Data (see `backend/app/services/nyc_open_dat
 opening hours, websites and features from OpenStreetMap (`backend/app/services/osm_data.py`).
 Both are saved as files in `backend/data/` and loaded by the seed script.
 Live Google data (rating, reviews, photos) comes from `backend/app/services/google_places.py`.
-Google's terms: store only Place IDs, never Google's names, reviews or photos. Keep
+Google's terms: store only Place IDs, never Google's names, reviews or photos. The one
+exception is the optional cache (`GOOGLE_CACHE_ENABLED`, `services/google_cache.py`), which
+the team chose to keep for this class project; it can be turned off. Keep
 `GOOGLE_PLACES_MODE=mock` for daily work so we do not use the free monthly calls.
 
 - `backend/`: FastAPI + SQLAlchemy 2.0 (sync) + Alembic + PostgreSQL. Python 3.11+.
