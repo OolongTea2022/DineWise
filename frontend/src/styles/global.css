@@ -1423,12 +1423,11 @@ h3 {
   background: #e08a1e;
 }
 
-/* Live Google data. Kept in its own box, as Google asks. */
-.google-panel {
-  margin: 24px 0;
-  padding: 18px 20px;
-  border: 1px solid var(--soft-line);
-  border-radius: var(--radius);
+/* Live Google data. Google asks us to keep it apart from our own content (a border). */
+.google-box {
+  padding: 16px 18px;
+  border: 1px solid #dadce0;
+  border-radius: 14px;
   background: var(--surface);
 }
 
@@ -1437,12 +1436,6 @@ h3 {
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 10px;
-}
-
-.google-head h2 {
-  margin: 0;
-  font-size: 20px;
 }
 
 /* Google's text attribution rules: Roboto or sans-serif, weight 400, 12-16px, #5E5E5E */
@@ -1462,46 +1455,6 @@ h3 {
   background: #fff4e5;
   font-size: 13px;
   color: var(--muted);
-}
-
-.google-photo {
-  margin: 0 0 12px;
-}
-
-.google-photo img {
-  display: block;
-  width: 100%;
-  max-height: 320px;
-  object-fit: cover;
-  border-radius: 12px;
-}
-
-.google-photo figcaption {
-  margin-top: 4px;
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.google-summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-}
-
-.google-hours {
-  margin-top: 10px;
-  font-size: 14px;
-}
-
-.google-hours summary {
-  cursor: pointer;
-  font-weight: 600;
-}
-
-.google-hours ul {
-  margin: 6px 0 0;
-  padding-left: 18px;
 }
 
 .google-reviews {
@@ -1548,6 +1501,88 @@ h3 {
 .google-author {
   font-weight: 600;
   color: var(--ink);
+}
+
+.google-all {
+  display: block;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--soft-line);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* Google rating under the restaurant name */
+.google-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 4px 12px;
+  border: 1px solid #dadce0;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 14px;
+}
+
+.google-chip:hover {
+  border-color: #9aa0a6;
+}
+
+.google-chip .google-attrib {
+  font-size: 13px;
+}
+
+/* Real Google photos at the top of the page, each with its author */
+.gallery .gphoto {
+  position: relative;
+  margin: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.gallery .gphoto a {
+  display: block;
+  height: 100%;
+}
+
+.gallery .gphoto figcaption {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  max-width: calc(100% - 16px);
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gallery .gphoto figcaption a,
+.gallery .gphoto figcaption .google-author {
+  display: inline;
+  color: #fff;
+  font-weight: 400;
+}
+
+.loading-gallery .photo-fallback {
+  background: linear-gradient(90deg, #efe7df 25%, #f7f1eb 50%, #efe7df 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.2s infinite linear;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
 }
 
 /* ---------- Events and deals ---------- */
@@ -1798,11 +1833,52 @@ h3 {
   margin-top: 30px;
 }
 
-.reviews-section h2 {
-  font-size: 22px;
+.reviews-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px 16px;
   border-bottom: 1px solid var(--line);
   padding-bottom: 8px;
   margin-bottom: 16px;
+}
+
+.reviews-section h2 {
+  font-size: 22px;
+  margin: 0;
+}
+
+/* DineWise / Google switch above the reviews */
+.review-tabs {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: #f1ece6;
+}
+
+.review-tabs button {
+  border: 0;
+  border-radius: 999px;
+  padding: 6px 14px;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.review-tabs button.on {
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+.tab-count {
+  margin-left: 4px;
+  font-size: 12px;
+  color: var(--muted);
 }
 
 .review-form {
@@ -2367,11 +2443,6 @@ h3 {
 
   .restaurant-side {
     order: 3;
-  }
-
-  .google-panel {
-    order: 4;
-    margin: 0;
   }
 
   .reviews-section {

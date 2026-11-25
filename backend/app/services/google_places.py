@@ -3,28 +3,38 @@
 Rules we follow (Google's terms + our own budget):
 - We only store the Google Place ID. Everything else is fetched live and never saved.
 - Before each call we add 1 to a monthly counter (crud/api_usage.py). If the counter
-  is at our limit, we do not call Google. Our limits (600) are below Google's free
-  1,000 per month, so we never pay.
+  is at our limit, we do not call Google. Our limits (600 details, 900 photos) are below
+  Google's free 1,000 per month, so we never pay. Months follow Pacific time: a new
+  month starts there later than in UTC, so our count never starts again before Google's.
 - If Google fails or the limit is reached, the page still works: it just shows our own
   data without the Google part.
 - GOOGLE_PLACES_MODE=mock (the default) returns fake data and makes no calls at all.
 
-One page view costs at most 2 calls: 1 "place details" + 1 "place photo".
+One page view costs at most 1 "place details" call + GOOGLE_PHOTOS_PER_VIEW (3) photo calls.
+If the photo limit is used up, the page shows our example photos instead.
 """
 
 import json
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.crud import api_usage as api_usage_crud
 from app.crud import restaurant as restaurant_crud
-from app.schemas.google import GoogleAuthor, GoogleDetails, GooglePhoto, GoogleReview
+from app.schemas.google import (
+    GoogleAuthor,
+    GoogleDetails,
+    GooglePhoto,
+    GoogleReview,
+    GoogleUsage,
+    UsageCount,
+)
 from app.services.errors import NotFoundError
 
 BASE_URL = "https://places.googleapis.com/v1"
@@ -45,6 +55,8 @@ PHOTO_WIDTH_PX = 800
 TIMEOUT_SECONDS = 8
 DETAILS_KIND = "place_details"
 PHOTO_KIND = "place_photo"
+GOOGLE_FREE_PER_MONTH = 1000  # for both kinds we use
+PACIFIC = ZoneInfo("America/Los_Angeles")
 
 PRICE_LEVELS = {
     "PRICE_LEVEL_INEXPENSIVE": "$",
@@ -59,7 +71,31 @@ class GoogleError(Exception):
 
 
 def current_month() -> str:
-    return datetime.now(UTC).strftime("%Y-%m")
+    return datetime.now(PACIFIC).strftime("%Y-%m")
+
+
+def next_month_start() -> datetime:
+    now = datetime.now(PACIFIC)
+    if now.month == 12:
+        return datetime(now.year + 1, 1, 1, tzinfo=PACIFIC)
+    return datetime(now.year, now.month + 1, 1, tzinfo=PACIFIC)
+
+
+def usage_report(db: Session) -> GoogleUsage:
+    settings = get_settings()
+    month = current_month()
+
+    def count(kind: str, limit: int) -> UsageCount:
+        used = api_usage_crud.get_count(db, kind, month)
+        return UsageCount(used=used, limit=limit, google_free=GOOGLE_FREE_PER_MONTH)
+
+    return GoogleUsage(
+        mode=settings.GOOGLE_PLACES_MODE,
+        month=month,
+        resets_at=next_month_start(),
+        place_details=count(DETAILS_KIND, settings.GOOGLE_DETAILS_MONTHLY_LIMIT),
+        place_photo=count(PHOTO_KIND, settings.GOOGLE_PHOTOS_MONTHLY_LIMIT),
+    )
 
 
 def http_get_json(url: str, api_key: str, field_mask: str | None = None) -> dict[str, Any]:
@@ -102,12 +138,14 @@ def get_google_details(db: Session, restaurant_id: str) -> GoogleDetails:
         return GoogleDetails(status="error")
     details = parse_details(data)
 
-    # The photo is extra: if it fails or its limit is used up, we still show the rest.
-    photos = data.get("photos") or []
-    if photos and api_usage_crud.try_use(
-        db, PHOTO_KIND, month, settings.GOOGLE_PHOTOS_MONTHLY_LIMIT
-    ):
-        details.photo = fetch_photo(photos[0], key)
+    # Photos are extra: if one fails or the limit is used up, we still show the rest.
+    for photo in (data.get("photos") or [])[: settings.GOOGLE_PHOTOS_PER_VIEW]:
+        if not api_usage_crud.try_use(db, PHOTO_KIND, month, settings.GOOGLE_PHOTOS_MONTHLY_LIMIT):
+            break
+        fetched = fetch_photo(photo, key)
+        if fetched:
+            details.photos.append(fetched)
+    details.photo = details.photos[0] if details.photos else None
     return details
 
 
@@ -150,7 +188,7 @@ def fetch_photo(photo: dict[str, Any], api_key: str) -> GooglePhoto | None:
     if not data.get("photoUri"):
         return None
     authors = [to_author(a) for a in photo.get("authorAttributions") or []]
-    return GooglePhoto(url=data["photoUri"], authors=authors)
+    return GooglePhoto(url=data["photoUri"], authors=authors, maps_url=photo.get("googleMapsUri"))
 
 
 def to_author(author: dict[str, Any]) -> GoogleAuthor:

@@ -10,7 +10,7 @@ It is a group project for the NYU Tandon LeetCode Bootcamp (Fall 2026).
 Restaurant data comes from NYC Open Data (see `backend/app/services/nyc_open_data.py`), plus
 opening hours, websites and features from OpenStreetMap (`backend/app/services/osm_data.py`).
 Both are saved as files in `backend/data/` and loaded by the seed script.
-Live Google data (rating, reviews, photo) comes from `backend/app/services/google_places.py`.
+Live Google data (rating, reviews, photos) comes from `backend/app/services/google_places.py`.
 Google's terms: store only Place IDs, never Google's names, reviews or photos. Keep
 `GOOGLE_PLACES_MODE=mock` for daily work so we do not use the free monthly calls.
 

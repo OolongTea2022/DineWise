@@ -12,7 +12,13 @@ import {
 } from "../components/Icons.jsx";
 import MapView from "../components/MapView.jsx";
 import Stars, { StarPicker } from "../components/Stars.jsx";
-import GooglePanel from "../components/GooglePanel.jsx";
+import {
+  GoogleMapsLabel,
+  GooglePhotoGallery,
+  GoogleRatingChip,
+  GoogleReviews,
+  useGoogle,
+} from "../components/Google.jsx";
 import ConfirmButton from "../components/ConfirmButton.jsx";
 import PromotionList from "../components/PromotionList.jsx";
 import ReservationCard from "../components/ReservationCard.jsx";
@@ -31,6 +37,19 @@ export default function RestaurantPage() {
   const [promotions, setPromotions] = useState([]);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [reviewTab, setReviewTab] = useState("ours");
+  const google = useGoogle(id);
+  const googleOk = google?.status === "ok";
+
+  // Wait a little for Google's real photos before showing example photos, so the top of
+  // the page does not jump from one to the other. After 2.5 seconds we stop waiting.
+  const [stopWaiting, setStopWaiting] = useState(false);
+  useEffect(() => {
+    setStopWaiting(false);
+    setReviewTab("ours");
+    const timer = setTimeout(() => setStopWaiting(true), 2500);
+    return () => clearTimeout(timer);
+  }, [id]);
 
   function loadAll() {
     // Events and deals are extra: if they fail, the page still shows.
@@ -91,19 +110,39 @@ export default function RestaurantPage() {
   const picked2 = isPicked(restaurant.id);
   const other = picked.find((p) => p.id !== restaurant.id);
   const myReview = user ? reviews.find((r) => r.author.id === user.id) : null;
+  const googlePhotos = googleOk ? google.photos || [] : [];
+  const googleReviews = googleOk ? google.reviews : [];
+  const showGoogleTab = googleReviews.length > 0 && reviewTab === "google";
+  // Hours from OpenStreetMap first; if it has none, Google's hours (live, not stored).
+  const googleHours = !restaurant.opening_hours && googleOk ? google.hours : [];
 
   return (
     <div className="page restaurant">
-      <div className={`gallery count-${Math.min(photos.length, 3)}`}>
-        {photos.slice(0, 3).map((p, i) =>
-          p ? (
-            <img key={p} src={photoUrl(p, i === 0 ? 1200 : 700)} alt="" />
-          ) : (
-            <div key={i} className="photo-fallback" />
-          ),
-        )}
-      </div>
-      <p className="photo-note">Example photos for this cuisine (from Unsplash)</p>
+      {googlePhotos.length > 0 ? (
+        <GooglePhotoGallery photos={googlePhotos} />
+      ) : google === null && !stopWaiting ? (
+        <>
+          <div className="gallery count-3 loading-gallery">
+            <div className="photo-fallback" />
+            <div className="photo-fallback" />
+            <div className="photo-fallback" />
+          </div>
+          <p className="photo-note">&nbsp;</p>
+        </>
+      ) : (
+        <>
+          <div className={`gallery count-${Math.min(photos.length, 3)}`}>
+            {photos.slice(0, 3).map((p, i) =>
+              p ? (
+                <img key={p} src={photoUrl(p, i === 0 ? 1200 : 700)} alt="" />
+              ) : (
+                <div key={i} className="photo-fallback" />
+              ),
+            )}
+          </div>
+          <p className="photo-note">Example photos for this cuisine (from Unsplash)</p>
+        </>
+      )}
 
       <div className="restaurant-layout">
         <div className="restaurant-main">
@@ -116,6 +155,7 @@ export default function RestaurantPage() {
                 <span className="dot-sep">{restaurant.categories.join(", ")}</span>
               </div>
               <p className="price-note">{priceNote(restaurant)}</p>
+              <GoogleRatingChip google={google} />
             </div>
             <div className="title-actions">
               <button
@@ -143,43 +183,69 @@ export default function RestaurantPage() {
 
           <PromotionList promotions={promotions} />
 
-          <GooglePanel restaurantId={restaurant.id} />
-
           <section className="reviews-section">
-            <h2>Reviews</h2>
-            <ReviewForm
-              restaurantId={restaurant.id}
-              existing={myReview}
-              onSaved={loadAll}
-            />
-            {reviews.length === 0 && <p className="empty">No reviews yet. Be the first!</p>}
-            <ul className="review-list">
-              {reviews.map((r) => (
-                <li key={r.id} className="review">
-                  <div className="review-head">
-                    <span className="mini-avatar">
-                      {r.author.display_name
-                        .split(" ")
-                        .map((w) => w[0])
-                        .join("")
-                        .slice(0, 2)}
-                    </span>
-                    <strong>{r.author.display_name}</strong>
-                    {r.is_demo && <span className="badge">sample</span>}
-                    <span className="muted review-date">
-                      {new Date(r.created_at).toLocaleDateString()}
-                    </span>
-                  </div>
-                  <div className="review-meta">
-                    <Stars value={r.rating} size={14} />
-                    {r.price_per_person && (
-                      <span className="review-price">${r.price_per_person} per person</span>
-                    )}
-                  </div>
-                  <p>{r.text}</p>
-                </li>
-              ))}
-            </ul>
+            <div className="reviews-head">
+              <h2>Reviews</h2>
+              {googleReviews.length > 0 && (
+                <div className="review-tabs" role="tablist" aria-label="Review source">
+                  <button
+                    role="tab"
+                    aria-selected={!showGoogleTab}
+                    className={!showGoogleTab ? "on" : ""}
+                    onClick={() => setReviewTab("ours")}
+                  >
+                    DineWise <span className="tab-count">{reviews.length}</span>
+                  </button>
+                  <button
+                    role="tab"
+                    aria-selected={showGoogleTab}
+                    className={showGoogleTab ? "on" : ""}
+                    onClick={() => setReviewTab("google")}
+                  >
+                    Google <span className="tab-count">{googleReviews.length}</span>
+                  </button>
+                </div>
+              )}
+            </div>
+            {showGoogleTab ? (
+              <GoogleReviews google={google} />
+            ) : (
+              <>
+                <ReviewForm
+                  restaurantId={restaurant.id}
+                  existing={myReview}
+                  onSaved={loadAll}
+                />
+                {reviews.length === 0 && <p className="empty">No reviews yet. Be the first!</p>}
+                <ul className="review-list">
+                  {reviews.map((r) => (
+                    <li key={r.id} className="review">
+                      <div className="review-head">
+                        <span className="mini-avatar">
+                          {r.author.display_name
+                            .split(" ")
+                            .map((w) => w[0])
+                            .join("")
+                            .slice(0, 2)}
+                        </span>
+                        <strong>{r.author.display_name}</strong>
+                        {r.is_demo && <span className="badge">sample</span>}
+                        <span className="muted review-date">
+                          {new Date(r.created_at).toLocaleDateString()}
+                        </span>
+                      </div>
+                      <div className="review-meta">
+                        <Stars value={r.rating} size={14} />
+                        {r.price_per_person && (
+                          <span className="review-price">${r.price_per_person} per person</span>
+                        )}
+                      </div>
+                      <p>{r.text}</p>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
           </section>
         </div>
 
@@ -209,6 +275,21 @@ export default function RestaurantPage() {
                     <li key={line}>{line}</li>
                   ))}
                 </ul>
+              </div>
+            )}
+            {googleHours.length > 0 && (
+              <div className="info-line">
+                <ClockIcon />
+                <div>
+                  <ul className="hours-list">
+                    {googleHours.map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ul>
+                  <div className="muted small">
+                    Hours: <GoogleMapsLabel />
+                  </div>
+                </div>
               </div>
             )}
             {restaurant.website && (
@@ -259,7 +340,12 @@ export default function RestaurantPage() {
               height={220}
               zoom={16}
             />
-            <a className="btn btn-outline full" href={restaurant.map_url} target="_blank" rel="noreferrer">
+            <a
+              className="btn btn-outline full"
+              href={(googleOk && google.maps_url) || restaurant.map_url}
+              target="_blank"
+              rel="noreferrer"
+            >
               Open in Google Maps
             </a>
           </div>

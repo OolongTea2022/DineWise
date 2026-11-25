@@ -43,19 +43,32 @@ That dataset has no prices, ratings, reviews or photos, so for now:
 - a restaurant's price comes from the median "price per person" of its reviews
   (up to $15 = $, $16-30 = $$, $31-60 = $$$, more = $$$$). If no review gave a price, it is
   a guess from the cuisine, and the page says so,
-- photos are free **Unsplash** stock photos that match the cuisine (not the real place).
+- photos are free **Unsplash** stock photos that match the cuisine (not the real place),
+  unless Google's real photos are shown (see below).
 
 The website says this in the footer and on each restaurant page.
 
 **Live Google data.** 494 restaurants have a Google Place ID. When you open a restaurant
-page, the backend asks Google for its real rating, price, hours, reviews and one photo, and
-shows them in a "From Google" box. Google's terms do not let us store this data, so it is
-fetched each time. Set `GOOGLE_PLACES_MODE` in `backend/.env`:
+page, the backend asks Google for its real rating, reviews, hours and up to 3 photos:
+
+- the real photos replace the stock photos at the top of the page (each one credits its
+  author and links to Google Maps),
+- the Google rating shows under the restaurant name,
+- the "Reviews" section has two tabs: **DineWise** (our reviews, you can write one) and
+  **Google** (up to 5 reviews from Google, in their own box).
+
+Google's terms do not let us store this data, so it is fetched each time the page opens.
+Set `GOOGLE_PLACES_MODE` in `backend/.env`:
 
 - `mock` (default): fake Google data, no calls, no cost. Use this for daily work.
-- `live`: real calls (needs `GOOGLE_PLACES_API_KEY`). Our code stops at 600 calls per month
-  for details and 600 for photos, below Google's free 1,000, so it never costs money.
-- `off`: hide the Google box.
+- `live`: real calls (needs `GOOGLE_PLACES_API_KEY`). One page view = 1 details call + up to
+  3 photo calls. Our code stops at 600 details and 900 photo calls per month, below Google's
+  free 1,000 each, so it never costs money. When photo calls run out, the page shows stock
+  photos again.
+- `off`: hide all Google data.
+
+See how many calls are used this month: http://localhost:8000/api/google/usage
+(the count starts again on the 1st of each month, Pacific time).
 
 ## Quick start (Windows)
 

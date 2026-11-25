@@ -171,3 +171,59 @@ def test_try_use_counts_up_to_the_limit(tables):
         assert results == [True, True, False]
         assert api_usage_crud.get_count(db, "x", "2026-01") == 2
         assert api_usage_crud.try_use(db, "x", "2026-02", limit=2) is True  # new month
+
+
+MANY_PHOTOS = {
+    **GOOGLE_ANSWER,
+    "photos": [
+        {
+            "name": f"places/g-test/photos/p{i}",
+            "googleMapsUri": f"https://maps.google.com/photo/{i}",
+            "authorAttributions": [{"displayName": f"Author {i}"}],
+        }
+        for i in range(5)
+    ],
+}
+
+
+@pytest.fixture
+def fake_google_many(monkeypatch):
+    calls = []
+
+    def fake_get(url, api_key, field_mask=None):
+        calls.append(url)
+        if "/media" in url:
+            return {"photoUri": f"https://images.example.com/{len(calls)}.jpg"}
+        return MANY_PHOTOS
+
+    monkeypatch.setattr(google_places, "http_get_json", fake_get)
+    return calls
+
+
+def test_up_to_three_photos(client, places, mode, fake_google_many):
+    mode("live")
+    data = client.get("/api/restaurants/t-google/google").json()
+    assert len(data["photos"]) == 3  # 5 photos exist, we only show 3
+    assert data["photos"][0]["maps_url"] == "https://maps.google.com/photo/0"
+    assert data["photos"][2]["authors"][0]["name"] == "Author 2"
+    assert data["photo"] == data["photos"][0]
+    assert len(fake_google_many) == 4  # 1 details + 3 photos
+    assert usage("place_photo") == 3
+
+
+def test_photo_limit_stops_in_the_middle(client, places, mode, fake_google_many):
+    mode("live", photos_limit=2)
+    data = client.get("/api/restaurants/t-google/google").json()
+    assert len(data["photos"]) == 2
+    assert usage("place_photo") == 2
+
+
+def test_usage_report(client, places, mode, fake_google_many):
+    mode("live")
+    client.get("/api/restaurants/t-google/google")
+    data = client.get("/api/google/usage").json()
+    assert data["mode"] == "live"
+    assert data["month"] == google_places.current_month()
+    assert data["place_details"] == {"used": 1, "limit": 600, "google_free": 1000}
+    assert data["place_photo"]["used"] == 3
+    assert data["resets_at"] > data["month"]
