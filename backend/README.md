@@ -93,6 +93,9 @@ All routes start with `/api`. Try them at http://localhost:8000/docs.
 | `GET /me/reviews` | Your reviews | yes |
 | `GET /me/reservations`, `POST /me/reservations/{id}/cancel` | Your reservation requests | yes |
 | `GET /me/notifications`, `POST /me/notifications/seen` | Events and deals at places you saved or reviewed (`unread` = new since you last looked) | yes |
+| `GET /restaurants/{id}/google` | Live Google rating, reviews, hours and photos (or a saved copy, see `GOOGLE_CACHE_ENABLED`) | no |
+| `GET /google/usage` | Google calls used this month, our limits, and cache info | no |
+| `GET /google/photos/{name}` | A Google photo saved by the cache | no |
 
 "Login" means the header `Authorization: Bearer <token>`. In `/docs`, press **Authorize**
 and paste the token from `/auth/login`.
@@ -153,7 +156,7 @@ app/
   scripts/seed.py  Fills the database with restaurants and demo data
 data/              restaurants_seed.json (saved NYC Open Data snapshot)
                    osm_enrichment.json (hours, websites, features from OpenStreetMap)
-                   google_place_ids.json (Google Place IDs; other Google data is never stored)
+                   google_place_ids.json (Google Place IDs; other Google data is only kept by the optional cache)
 alembic/           Migrations
 docker/            Postgres init script (creates the test database)
 tests/             pytest tests (use the *_test database)

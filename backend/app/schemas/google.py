@@ -50,6 +50,7 @@ class GoogleDetails(BaseModel):
     reviews: list[GoogleReview] = []
     photo: GooglePhoto | None = None  # the first of `photos` (kept for older code)
     photos: list[GooglePhoto] = []  # up to GOOGLE_PHOTOS_PER_VIEW real photos
+    cached_at: datetime | None = None  # set when this is a saved copy (GOOGLE_CACHE_ENABLED)
 
 
 class UsageCount(BaseModel):
@@ -66,3 +67,6 @@ class GoogleUsage(BaseModel):
     resets_at: datetime  # start of next month
     place_details: UsageCount
     place_photo: UsageCount
+    cache_enabled: bool  # GOOGLE_CACHE_ENABLED
+    cache_hours: int
+    cached_places: int  # restaurants with a saved copy that is still fresh

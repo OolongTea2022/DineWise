@@ -17,6 +17,9 @@ venv/
 htmlcov/
 *.egg-info/
 
+# Cached Google photos (see GOOGLE_CACHE_ENABLED)
+backend/cache/
+
 # Local databases
 *.db
 *.sqlite

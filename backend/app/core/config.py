@@ -57,6 +57,19 @@ class Settings(BaseSettings):
     GOOGLE_PHOTOS_MONTHLY_LIMIT: int = 900
     # Photos shown at the top of a restaurant page. Each photo is one call.
     GOOGLE_PHOTOS_PER_VIEW: int = 3
+    # Keep Google's answer (and its photos) for a while, so opening the same restaurant
+    # again makes no new calls. Note: Google's terms only allow saving Place IDs, so this
+    # is for our class project only. Set GOOGLE_CACHE_ENABLED=false to turn it off.
+    GOOGLE_CACHE_ENABLED: bool = True
+    GOOGLE_CACHE_HOURS: int = 24
+    # Folder for cached photos (relative paths start in backend/)
+    GOOGLE_CACHE_DIR: Path = Path("cache/google_photos")
+
+    @property
+    def google_cache_dir(self) -> Path:
+        if self.GOOGLE_CACHE_DIR.is_absolute():
+            return self.GOOGLE_CACHE_DIR
+        return BACKEND_DIR / self.GOOGLE_CACHE_DIR
 
     @property
     def database_url(self) -> URL:

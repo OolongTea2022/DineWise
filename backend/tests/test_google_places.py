@@ -1,5 +1,7 @@
 """Tests for live Google details. Google is never really called: we replace the HTTP call."""
 
+from datetime import timedelta
+
 import pytest
 from sqlalchemy import delete
 
@@ -7,8 +9,9 @@ from app.core.config import get_settings
 from app.crud import api_usage as api_usage_crud
 from app.db.session import SessionLocal
 from app.models.api_usage import ApiUsage
+from app.models.google_cache import GoogleCache
 from app.models.restaurant import Restaurant
-from app.services import google_places
+from app.services import google_cache, google_places
 
 GOOGLE_ANSWER = {
     "rating": 4.6,
@@ -43,6 +46,7 @@ GOOGLE_ANSWER = {
 def places(tables):
     with SessionLocal() as db:
         db.execute(delete(ApiUsage))
+        db.execute(delete(GoogleCache))
         for restaurant_id, place_id in [("t-google", "g-test"), ("t-no-google", None)]:
             db.merge(
                 Restaurant(
@@ -64,8 +68,11 @@ def places(tables):
 def mode(monkeypatch):
     """Call mode("live", ...) to change the Google settings for one test."""
 
-    def set_mode(value: str, details_limit: int = 600, photos_limit: int = 600) -> None:
+    def set_mode(
+        value: str, details_limit: int = 600, photos_limit: int = 600, cache: bool = False
+    ) -> None:
         monkeypatch.setenv("GOOGLE_PLACES_MODE", value)
+        monkeypatch.setenv("GOOGLE_CACHE_ENABLED", "true" if cache else "false")
         monkeypatch.setenv("GOOGLE_PLACES_API_KEY", "test-key")
         monkeypatch.setenv("GOOGLE_DETAILS_MONTHLY_LIMIT", str(details_limit))
         monkeypatch.setenv("GOOGLE_PHOTOS_MONTHLY_LIMIT", str(photos_limit))
@@ -227,3 +234,91 @@ def test_usage_report(client, places, mode, fake_google_many):
     assert data["place_details"] == {"used": 1, "limit": 600, "google_free": 1000}
     assert data["place_photo"]["used"] == 3
     assert data["resets_at"] > data["month"]
+    assert data["cache_enabled"] is False
+
+
+# ---------- Cache (GOOGLE_CACHE_ENABLED=true) ----------
+
+
+@pytest.fixture
+def cache_on(mode, monkeypatch, tmp_path):
+    """Live mode with the cache on. Photos go to a temporary folder; no real downloads."""
+    monkeypatch.setenv("GOOGLE_CACHE_DIR", str(tmp_path))
+    mode("live", cache=True)
+    monkeypatch.setattr(google_cache, "download_image", lambda url: (b"fake-image", "jpg"))
+    return tmp_path
+
+
+def test_cache_saves_and_reuses(client, places, cache_on, fake_google_many):
+    first = client.get("/api/restaurants/t-google/google").json()
+    assert len(fake_google_many) == 4  # 1 details + 3 photos
+    assert first["cached_at"] is None
+    assert first["photos"][0]["url"].startswith("/api/google/photos/")
+    assert first["photos"][0]["authors"][0]["name"] == "Author 0"  # credits are kept
+
+    second = client.get("/api/restaurants/t-google/google").json()
+    assert len(fake_google_many) == 4  # no new calls
+    assert second["cached_at"] is not None
+    assert second["rating"] == first["rating"]
+    assert second["photos"] == first["photos"]
+    assert usage("place_details") == 1
+
+    photo = client.get(second["photos"][0]["url"])
+    assert photo.status_code == 200
+    assert photo.content == b"fake-image"
+
+    usage_data = client.get("/api/google/usage").json()
+    assert usage_data["cache_enabled"] is True
+    assert usage_data["cache_hours"] == 24
+    assert usage_data["cached_places"] == 1
+
+
+def test_old_cache_asks_google_again(client, places, cache_on, fake_google_many):
+    client.get("/api/restaurants/t-google/google")
+    with SessionLocal() as db:
+        row = db.get(GoogleCache, "g-test")
+        row.fetched_at = row.fetched_at - timedelta(hours=25)
+        db.commit()
+    client.get("/api/restaurants/t-google/google")
+    assert len(fake_google_many) == 8
+
+
+def test_missing_photo_file_asks_google_again(client, places, cache_on, fake_google_many):
+    client.get("/api/restaurants/t-google/google")
+    for file in cache_on.iterdir():
+        file.unlink()
+    client.get("/api/restaurants/t-google/google")
+    assert len(fake_google_many) == 8
+
+
+def test_cache_off_saves_nothing(client, places, mode, fake_google_many):
+    mode("live", cache=False)
+    client.get("/api/restaurants/t-google/google")
+    client.get("/api/restaurants/t-google/google")
+    assert len(fake_google_many) == 8
+    with SessionLocal() as db:
+        assert db.get(GoogleCache, "g-test") is None
+
+
+def test_errors_are_not_cached(client, places, cache_on, monkeypatch):
+    def broken(url, api_key, field_mask=None):
+        raise google_places.GoogleError("timeout")
+
+    monkeypatch.setattr(google_places, "http_get_json", broken)
+    assert client.get("/api/restaurants/t-google/google").json()["status"] == "error"
+    with SessionLocal() as db:
+        assert db.get(GoogleCache, "g-test") is None
+
+
+def test_clear_cache(client, places, cache_on, fake_google_many):
+    client.get("/api/restaurants/t-google/google")
+    with SessionLocal() as db:
+        assert google_cache.clear(db) == 1
+    assert not cache_on.exists()
+    client.get("/api/restaurants/t-google/google")
+    assert len(fake_google_many) == 8
+
+
+@pytest.mark.parametrize("name", ["..%2F.env", "abc.jpg", "0123456789abcdef_0.exe"])
+def test_photo_names_are_checked(client, cache_on, name):
+    assert client.get(f"/api/google/photos/{name}").status_code == 404

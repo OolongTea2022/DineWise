@@ -12,6 +12,8 @@ Rules we follow (Google's terms + our own budget):
 
 One page view costs at most 1 "place details" call + GOOGLE_PHOTOS_PER_VIEW (3) photo calls.
 If the photo limit is used up, the page shows our example photos instead.
+With GOOGLE_CACHE_ENABLED=true the answer is saved for GOOGLE_CACHE_HOURS (see
+google_cache.py), so the same restaurant costs nothing again during that time.
 """
 
 import json
@@ -35,6 +37,7 @@ from app.schemas.google import (
     GoogleUsage,
     UsageCount,
 )
+from app.services import google_cache
 from app.services.errors import NotFoundError
 
 BASE_URL = "https://places.googleapis.com/v1"
@@ -95,6 +98,9 @@ def usage_report(db: Session) -> GoogleUsage:
         resets_at=next_month_start(),
         place_details=count(DETAILS_KIND, settings.GOOGLE_DETAILS_MONTHLY_LIMIT),
         place_photo=count(PHOTO_KIND, settings.GOOGLE_PHOTOS_MONTHLY_LIMIT),
+        cache_enabled=settings.GOOGLE_CACHE_ENABLED,
+        cache_hours=settings.GOOGLE_CACHE_HOURS,
+        cached_places=google_cache.count_fresh(db),
     )
 
 
@@ -126,12 +132,18 @@ def get_google_details(db: Session, restaurant_id: str) -> GoogleDetails:
     if not settings.GOOGLE_PLACES_API_KEY:
         return GoogleDetails(status="error")
 
+    place_id = restaurant.google_place_id
+    if google_cache.is_on():
+        cached = google_cache.read(db, place_id)
+        if cached is not None:
+            return cached  # no Google calls at all
+
     key = settings.GOOGLE_PLACES_API_KEY
     month = current_month()
     if not api_usage_crud.try_use(db, DETAILS_KIND, month, settings.GOOGLE_DETAILS_MONTHLY_LIMIT):
         return GoogleDetails(status="limit")
 
-    place_url = f"{BASE_URL}/places/{urllib.parse.quote(restaurant.google_place_id)}"
+    place_url = f"{BASE_URL}/places/{urllib.parse.quote(place_id)}"
     try:
         data = http_get_json(place_url, key, DETAILS_FIELDS)
     except GoogleError:
@@ -146,6 +158,9 @@ def get_google_details(db: Session, restaurant_id: str) -> GoogleDetails:
         if fetched:
             details.photos.append(fetched)
     details.photo = details.photos[0] if details.photos else None
+    if google_cache.is_on():
+        # Only good answers are saved. Errors and "limit" are tried again next time.
+        return google_cache.save(db, place_id, details)
     return details
 
 
