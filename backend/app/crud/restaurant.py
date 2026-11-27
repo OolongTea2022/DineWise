@@ -22,6 +22,11 @@ def get(db: Session, restaurant_id: str) -> Restaurant | None:
     return db.get(Restaurant, restaurant_id)
 
 
+def get_update(db: Session, restaurant_id: str) -> Restaurant | None:
+    stmt = select(Restaurant).where(Restaurant.id == restaurant_id).with_for_update()
+    return db.scalar(stmt)
+
+
 def get_many(db: Session, restaurant_ids: list[str]) -> list[Restaurant]:
     if not restaurant_ids:
         return []
