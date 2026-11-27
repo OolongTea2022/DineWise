@@ -69,7 +69,7 @@ def save_review(
     price_per_person: int | None = None,
 ) -> ReviewOut:
     """Create the user's review, or update it if they already wrote one."""
-    restaurant = restaurant_crud.get(db, restaurant_id)
+    restaurant = restaurant_crud.get_update(db, restaurant_id)
     if restaurant is None:
         raise NotFoundError("Restaurant not found")
     text = text.strip()
@@ -97,7 +97,7 @@ def save_review(
 
 def delete_review(db: Session, user: User, restaurant_id: str) -> None:
     """Delete the user's own review of this restaurant and update its rating and price."""
-    restaurant = restaurant_crud.get(db, restaurant_id)
+    restaurant = restaurant_crud.get_update(db, restaurant_id)
     review = review_crud.get_by_user_and_restaurant(db, user.id, restaurant_id)
     if restaurant is None or review is None:
         raise NotFoundError("Review not found")
