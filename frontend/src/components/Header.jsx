@@ -55,6 +55,9 @@ export default function Header() {
               <Link to="/me" onClick={() => setMenuOpen(false)}>
                 My account
               </Link>
+              <Link to="/me#reservations" onClick={() => setMenuOpen(false)}>
+                My reservations
+              </Link>
               <Link to="/collection" onClick={() => setMenuOpen(false)}>
                 My collection
               </Link>

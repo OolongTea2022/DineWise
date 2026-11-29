@@ -21,6 +21,7 @@ import {
 } from "../components/Google.jsx";
 import ConfirmButton from "../components/ConfirmButton.jsx";
 import PromotionList from "../components/PromotionList.jsx";
+import ReservationCard from "../components/ReservationCard.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useCompare } from "../context/CompareContext.jsx";
 
@@ -249,6 +250,7 @@ export default function RestaurantPage() {
         </div>
 
         <aside className="restaurant-side">
+          <ReservationCard restaurantId={restaurant.id} />
           <div className="info-card">
             <div className="info-line">
               <PinIcon />

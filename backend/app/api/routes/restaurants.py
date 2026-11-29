@@ -5,6 +5,7 @@ from fastapi import APIRouter, Query, Response, status
 from app.api.deps import CurrentUser, OptionalUser, SessionDep
 from app.schemas.google import GoogleDetails
 from app.schemas.promotion import PromotionOut
+from app.schemas.reservation import ReservationCreate, ReservationOut
 from app.schemas.restaurant import (
     CategoryCount,
     CompareResponse,
@@ -16,6 +17,7 @@ from app.schemas.review import ReviewCreate, ReviewOut
 from app.services import (
     google_places,
     promotion_service,
+    reservation_service,
     restaurant_service,
     review_service,
 )
@@ -89,7 +91,9 @@ def compare_two(
 
 
 @router.get("/{restaurant_id}", response_model=RestaurantDetail)
-def restaurant_detail(restaurant_id: str, db: SessionDep, user: OptionalUser) -> RestaurantDetail:
+def restaurant_detail(
+    restaurant_id: str, db: SessionDep, user: OptionalUser
+) -> RestaurantDetail:
     return restaurant_service.get_detail(db, restaurant_id, user)
 
 
@@ -135,3 +139,15 @@ def delete_my_review(restaurant_id: str, db: SessionDep, user: CurrentUser) -> R
 def restaurant_promotions(restaurant_id: str, db: SessionDep) -> list[PromotionOut]:
     """Events and deals that are on now or start within 30 days."""
     return promotion_service.for_restaurant(db, restaurant_id)
+
+
+@router.post(
+    "/{restaurant_id}/reservations",
+    response_model=ReservationOut,
+    status_code=status.HTTP_201_CREATED,
+)
+def request_reservation(
+    restaurant_id: str, body: ReservationCreate, db: SessionDep, user: CurrentUser
+) -> ReservationOut:
+    """Ask for a table (date and time in New York time). Needs login."""
+    return reservation_service.create(db, user, restaurant_id, body)
