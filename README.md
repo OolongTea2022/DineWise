@@ -24,6 +24,11 @@ Design (Figma): https://www.figma.com/design/M8YoDcJwwSCr9QG5kgsGhe/DineWise?nod
   DineWise only; the restaurant does not get it, and the page says so.
 - **My account**: your reservations (cancel them), your reviews (edit or delete them), and
   the events and deals at your places.
+- **Ask DineWise (AI, needs login)**: write what you want in your own words ("4 of us, one is
+  vegetarian, under $20, 10 minutes away"). The answer shows up step by step: the filters the AI
+  understood (as chips you can remove), the places on a map, and cards with a reason, a real
+  review quote, walking time, "open now" and deals. You can keep refining ("cheaper", "closer",
+  "keep the second one for later"). Details below.
 
 ## Where the data comes from
 
@@ -104,3 +109,26 @@ frontend/   React + Vite (the website)
 start-dev.bat   one-click setup and start (Windows)
 AGENTS.md   rules for AI coding tools and for us
 ```
+
+## AI search (Ask DineWise)
+
+The page is `/ask` (also linked from the home page and the user menu). One question works like this:
+
+1. **Understand**: Claude turns the message into filters (cuisine, price, rating, walking time,
+   diet and other features, open now). It starts from the last filters, so follow-ups work.
+2. **Search**: our own code finds and ranks matching places in the database. If too few match, it
+   relaxes some limits and says which ones.
+3. **Pick**: Claude picks the best 3 to 5 of those real places and writes one reason for each.
+   Review quotes are copied from our database by id, never written by the AI.
+
+Claude only sees our own data (never Google's data) and can only pick places we gave it.
+"Open now" uses OpenStreetMap opening hours (`services/opening_hours.py`).
+
+Settings in `backend/.env`:
+
+- `AI_MODE=mock` (default): simple word rules and fixed sentences, no AI calls, no cost.
+- `AI_MODE=live`: real Claude calls with `ANTHROPIC_API_KEY`. About $0.002 per question.
+- `AI_MODE=off`: the AI page says AI is turned off.
+- `AI_USER_DAILY_LIMIT` (30 questions per user per day) and `AI_MONTHLY_LIMIT` (3000 Claude calls
+  per month for the whole site). If Claude fails or a limit is reached, the page still answers
+  with the simple rules.

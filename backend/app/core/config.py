@@ -65,6 +65,18 @@ class Settings(BaseSettings):
     # Folder for cached photos (relative paths start in backend/)
     GOOGLE_CACHE_DIR: Path = Path("cache/google_photos")
 
+    # --- AI features (Claude API) ---
+    # "mock" (default): simple rules and fake text, no calls, no cost. Use it for daily work.
+    # "live": real calls with ANTHROPIC_API_KEY. "off": hide AI features.
+    AI_MODE: Literal["off", "mock", "live"] = "mock"
+    ANTHROPIC_API_KEY: str | None = None
+    AI_MODEL: str = "claude-haiku-5-5"
+    AI_TIMEOUT_SECONDS: float = 20
+    # Each logged-in user can ask this many times per day (New York time).
+    AI_USER_DAILY_LIMIT: int = 30
+    # Calls to Claude per calendar month for the whole site (one question = about 2 calls).
+    AI_MONTHLY_LIMIT: int = 3000
+
     @property
     def google_cache_dir(self) -> Path:
         if self.GOOGLE_CACHE_DIR.is_absolute():

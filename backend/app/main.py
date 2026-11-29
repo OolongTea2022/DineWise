@@ -6,7 +6,13 @@ from fastapi.responses import JSONResponse
 
 from app.api.router import api_router
 from app.core.config import get_settings
-from app.services.errors import AuthError, ConflictError, InvalidInputError, NotFoundError
+from app.services.errors import (
+    AuthError,
+    ConflictError,
+    InvalidInputError,
+    LimitReachedError,
+    NotFoundError,
+)
 
 settings = get_settings()
 
@@ -26,6 +32,7 @@ ERROR_STATUS = {
     ConflictError: 409,
     InvalidInputError: 400,
     AuthError: 401,
+    LimitReachedError: 429,
 }
 
 

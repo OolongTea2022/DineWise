@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api.js";
-import { SearchIcon } from "../components/Icons.jsx";
+import { SearchIcon, SparkleIcon } from "../components/Icons.jsx";
 import { ForkMark } from "../components/Logo.jsx";
 import { CardGrid, CardSkeletons } from "../components/RestaurantCard.jsx";
 import ReviewCarousel from "../components/ReviewCarousel.jsx";
@@ -128,6 +128,11 @@ export default function HomePage() {
           <SearchIcon width={22} height={22} strokeWidth={2.6} />
         </button>
       </form>
+
+      <Link className="ask-entry" to={text.trim() ? `/ask?q=${encodeURIComponent(text.trim())}` : "/ask"}>
+        <SparkleIcon width={16} height={16} />
+        Not sure what to eat? <strong>Ask DineWise in your own words</strong>
+      </Link>
 
       <div className="chips">
         <label className="chip">

@@ -96,6 +96,8 @@ All routes start with `/api`. Try them at http://localhost:8000/docs.
 | `GET /restaurants/{id}/google` | Live Google rating, reviews, hours and photos (or a saved copy, see `GOOGLE_CACHE_ENABLED`) | no |
 | `GET /google/usage` | Google calls used this month, our limits, and cache info | no |
 | `GET /google/photos/{name}` | A Google photo saved by the cache | no |
+| `GET /ai/status` | AI mode and how many AI questions you asked today | yes |
+| `POST /ai/ask` | Ask DineWise: `{message, history, filters, edited_filters, previous_ids, later_ids}`. The answer is a stream of Server-Sent Events: `stage`, `filters`, `candidates`, `result` (or `error`) | yes |
 
 "Login" means the header `Authorization: Bearer <token>`. In `/docs`, press **Authorize**
 and paste the token from `/auth/login`.

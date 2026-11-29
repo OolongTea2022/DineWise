@@ -37,6 +37,9 @@ export default function Header() {
           <NavLink to="/discover">discover</NavLink>
           <NavLink to="/collection">collection</NavLink>
           <NavLink to="/review">review</NavLink>
+          <NavLink to="/ask" className="nav-ask">
+            ask AI
+          </NavLink>
         </nav>
         <div className="header-user" ref={menuRef}>
           {user && <NotificationBell />}
@@ -52,6 +55,9 @@ export default function Header() {
             <div className="user-menu">
               <div className="user-menu-name">{user.display_name}</div>
               <div className="user-menu-email">{user.email}</div>
+              <Link to="/ask" onClick={() => setMenuOpen(false)}>
+                Ask DineWise (AI)
+              </Link>
               <Link to="/me" onClick={() => setMenuOpen(false)}>
                 My account
               </Link>
