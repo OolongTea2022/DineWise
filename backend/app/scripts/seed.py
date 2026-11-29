@@ -24,7 +24,6 @@ import json
 import random
 import sys
 from datetime import UTC, date, datetime, time, timedelta
-from zoneinfo import ZoneInfo
 
 from sqlalchemy import delete, select
 
@@ -38,6 +37,7 @@ from app.services.auth_service import hash_password
 from app.services.google_place_ids import load_place_ids
 from app.services.nyc_open_data import SEED_FILE, photo_urls
 from app.services.osm_data import load_osm_file
+from app.services.reservation_service import NEW_YORK
 from app.services.review_service import refresh_rating
 
 DEMO_ACCOUNT = ("demo@dinewise.app", "dinewise123", "Demo Student")
@@ -128,8 +128,6 @@ def make_users(db) -> list:
         users.append(user)
     return users
 
-
-NEW_YORK = ZoneInfo("America/New_York")
 
 # Typical price per person (USD) for each guessed price level, used by demo reviews.
 DEMO_PRICE_CENTER = {1: 12, 2: 22, 3: 42, 4: 75}

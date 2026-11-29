@@ -31,6 +31,7 @@ export default function ReviewCarousel({ reviews }) {
           <span className="quote-author">
             <span className="mini-avatar">{initials}</span>
             {review.author.display_name}
+            {review.is_demo && <span className="badge">sample</span>}
           </span>
         </div>
       </div>

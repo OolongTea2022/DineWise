@@ -1,45 +1,60 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { api, promotionWhen } from "../api.js";
+import { api, formatLocalDate, formatLocalTime, promotionWhen } from "../api.js";
 import ConfirmButton from "../components/ConfirmButton.jsx";
 import Stars from "../components/Stars.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 
-// "My account": the user's reviews, and events/deals at their places.
+// "My account": the user's reservations, reviews, and events/deals at their places.
 export default function AccountPage() {
   const { user, checking } = useAuth();
   const location = useLocation();
+  const [reservations, setReservations] = useState(null);
   const [reviews, setReviews] = useState(null);
   const [notifications, setNotifications] = useState(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
     if (!user) return;
-    Promise.all([api.myReviews(), api.notifications()])
-      .then(([v, n]) => {
+    Promise.all([api.myReservations(), api.myReviews(), api.notifications()])
+      .then(([r, v, n]) => {
+        setReservations(r);
         setReviews(v);
         setNotifications(n);
       })
       .catch((e) => setError(e.message));
   }, [user]);
 
-  // Jump to a section when the address has #notifications or #reviews.
+  // Jump to a section when the address has #notifications, #reservations or #reviews.
   useEffect(() => {
-    if (!location.hash || reviews === null) return;
+    if (!location.hash || reservations === null) return;
     document.getElementById(location.hash.slice(1))?.scrollIntoView();
-  }, [location.hash, reviews]);
+  }, [location.hash, reservations]);
 
   if (checking) return <div className="page loading-page">Loading...</div>;
   if (!user) {
     return (
       <div className="page narrow center-text">
         <h1>My account</h1>
-        <p className="muted">See your reviews and the events at your places in one place.</p>
+        <p className="muted">See your reservations and reviews in one place.</p>
         <Link className="btn btn-orange" to="/login" state={{ from: "/me" }}>
           Log in
         </Link>
       </div>
     );
+  }
+
+  const upcomingCount = (reservations || []).filter(
+    (r) => r.status === "requested" && !r.is_past,
+  ).length;
+
+  async function cancel(id) {
+    try {
+      const updated = await api.cancelReservation(id);
+      setReservations((list) => list.map((r) => (r.id === id ? updated : r)));
+    } catch (e) {
+      setError(e.message);
+    }
   }
 
   async function removeReview(restaurantId) {
@@ -60,6 +75,46 @@ export default function AccountPage() {
         </p>
       </div>
       {error && <p className="error">{error}</p>}
+
+      <section className="account-section" id="reservations">
+        <h2>
+          Reservations
+          {upcomingCount > 0 && <span className="count-pill">{upcomingCount} upcoming</span>}
+        </h2>
+        <p className="muted small">
+          Requests stay in DineWise (class project): the restaurant does not get them.
+        </p>
+        {reservations === null ? (
+          <p className="muted">Loading...</p>
+        ) : reservations.length === 0 ? (
+          <p className="empty">
+            No reservations yet. Open a restaurant and use "Reserve a table".
+          </p>
+        ) : (
+          <ul className="account-list">
+            {reservations.map((r) => (
+              <li key={r.id} className={r.status === "cancelled" || r.is_past ? "faded" : ""}>
+                <div className="account-row-main">
+                  <Link to={`/restaurant/${r.restaurant.id}`} className="account-place">
+                    {r.restaurant.name}
+                  </Link>
+                  <div>
+                    {formatLocalDate(r.date)} at {formatLocalTime(r.time)} · {r.party_size}{" "}
+                    {r.party_size === 1 ? "person" : "people"}
+                  </div>
+                  {r.note && <div className="muted small">"{r.note}"</div>}
+                </div>
+                <div className="account-row-side">
+                  <span className={`status status-${statusOf(r)}`}>{STATUS_LABELS[statusOf(r)]}</span>
+                  {statusOf(r) === "upcoming" && (
+                    <ConfirmButton label="Cancel" confirmLabel="Yes, cancel" onConfirm={() => cancel(r.id)} />
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <section className="account-section" id="reviews">
         <h2>Your reviews</h2>
@@ -137,4 +192,11 @@ export default function AccountPage() {
       </section>
     </div>
   );
+}
+
+const STATUS_LABELS = { upcoming: "Requested", past: "Past", cancelled: "Cancelled" };
+
+function statusOf(reservation) {
+  if (reservation.status === "cancelled") return "cancelled";
+  return reservation.is_past ? "past" : "upcoming";
 }
