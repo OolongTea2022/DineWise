@@ -6,3 +6,4 @@ psycopg[binary]>=3.2,<4.0
 pydantic-settings>=2.4,<3.0
 PyJWT>=2.8,<3.0
 tzdata>=2024.1  # time zone data for New York times (Windows has none built in)
+anthropic>=2.0,<3.0  # Claude API for the AI features

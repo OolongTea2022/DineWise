@@ -16,3 +16,7 @@ class InvalidInputError(Exception):
 
 class AuthError(Exception):
     """Wrong password, missing token or expired token (401)."""
+
+
+class LimitReachedError(Exception):
+    """A usage limit is used up, like the daily AI questions (429)."""
