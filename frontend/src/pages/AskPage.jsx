@@ -23,7 +23,7 @@ const ORIGIN = { latitude: 40.6942, longitude: -73.9866 }; // NYU Tandon
 const LATER_KEY = "dinewise_ask_later";
 const EXAMPLES = [
   "Cheap lunch within a 10 minute walk",
-  "四个人，有一个吃素，人均 20 以内",
+  "4 of us, one is vegetarian, under $20 each",
   "A quiet café to study, with Wi-Fi",
   "Good Thai food that is open now",
 ];
