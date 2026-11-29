@@ -136,7 +136,6 @@ def _answer(db: Session, user_id: int, body: AskRequest) -> Iterator[str]:
     later_add: list[str] = []
     later_remove: list[str] = []
     exclude: list[str] = []
-    language = "zh" if has_chinese(body.message) else "en"
     if body.edited_filters is not None:
         filters = body.edited_filters
         understood = "Updated your filters."
@@ -147,7 +146,6 @@ def _answer(db: Session, user_id: int, body: AskRequest) -> Iterator[str]:
             understood = parsed["understood"]
             later_add, later_remove = parsed["later_add"], parsed["later_remove"]
             exclude = parsed["exclude"]
-            language = parsed["language"]
         except AiError as error:
             log.warning("AI understand step failed: %s", error)
             fallback = True
@@ -171,7 +169,7 @@ def _answer(db: Session, user_id: int, body: AskRequest) -> Iterator[str]:
         (body.lat, body.lon) if body.lat is not None and body.lon is not None else DEFAULT_LOCATION
     )
     now = today_in_new_york()
-    found, notice = find_candidates(restaurants, filters, origin, now, set(exclude), language)
+    found, notice = find_candidates(restaurants, filters, origin, now, set(exclude))
     yield event(
         "candidates",
         {"count": len(found), "places": [pin(c["restaurant"]).model_dump() for c in found]},
@@ -185,12 +183,12 @@ def _answer(db: Session, user_id: int, body: AskRequest) -> Iterator[str]:
     picked: dict[str, Any] | None = None
     if live and not fallback and found:
         try:
-            picked = pick(db, request_text, filters, found, deals, snippets, language)
+            picked = pick(db, request_text, filters, found, deals, snippets)
         except AiError as error:
             log.warning("AI pick step failed: %s", error)
             fallback = True
     if picked is None:
-        picked = rule_picks(found, deals, filters, language)
+        picked = rule_picks(found, deals)
 
     later_ids = [i for i in dict.fromkeys(body.later_ids + later_add) if i not in later_remove]
     result = build_result(
@@ -213,10 +211,6 @@ def _answer(db: Session, user_id: int, body: AskRequest) -> Iterator[str]:
 
 
 # ---------- Step 1: understand ----------
-
-
-def has_chinese(text: str) -> bool:
-    return re.search(r"[一-鿿]", text) is not None
 
 
 def taste(db: Session, user_id: int) -> list[str]:
@@ -245,8 +239,8 @@ Rules:
 - later_add: ids from the lists below that the user wants to keep for later.
   later_remove: ids they want off the "maybe later" list. exclude_ids: places they reject.
 - If they say "like what I usually like", use their taste.
-- understood: one short sentence, in the user's language, saying what you will look for.
-- language: "zh" if the user writes Chinese, otherwise "en"."""
+- understood: one short sentence in English saying what you will look for.
+- Always write in English, even if the user writes in another language."""
 
 
 def understand_tool(cuisines: list[str]) -> dict[str, Any]:
@@ -268,9 +262,8 @@ def understand_tool(cuisines: list[str]) -> dict[str, Any]:
                 "later_remove": {"type": "array", "items": {"type": "string"}},
                 "exclude_ids": {"type": "array", "items": {"type": "string"}},
                 "understood": {"type": "string"},
-                "language": {"type": "string", "enum": ["en", "zh"]},
             },
-            "required": ["cuisines", "features", "open_now", "understood", "language"],
+            "required": ["cuisines", "features", "open_now", "understood"],
         },
     }
 
@@ -322,43 +315,42 @@ def understand(
         "later_add": [i for i in data.get("later_add") or [] if i in known],
         "later_remove": [i for i in data.get("later_remove") or [] if i in known],
         "exclude": [i for i in data.get("exclude_ids") or [] if i in known],
-        "language": "zh" if data.get("language") == "zh" else "en",
     }
 
 
 # Words for mock mode and for the fallback when Claude is not available.
 CUISINE_WORDS = {
-    "Chinese": ["chinese", "中餐", "中国菜", "川菜", "粤菜", "饺子", "dumpling"],
-    "Japanese": ["japanese", "日料", "日本"],
-    "Sushi": ["sushi", "寿司"],
-    "Ramen": ["ramen", "noodle", "拉面", "面"],
-    "Pizza": ["pizza", "披萨", "比萨"],
-    "Burgers": ["burger", "汉堡"],
-    "Coffee & Tea": ["coffee", "cafe", "café", "tea", "咖啡", "奶茶"],
-    "Thai": ["thai", "泰国", "泰餐"],
-    "Korean": ["korean", "韩国", "韩餐"],
-    "Mexican": ["mexican", "墨西哥"],
+    "Chinese": ["chinese", "dumpling"],
+    "Japanese": ["japanese"],
+    "Sushi": ["sushi"],
+    "Ramen": ["ramen", "noodle"],
+    "Pizza": ["pizza"],
+    "Burgers": ["burger"],
+    "Coffee & Tea": ["coffee", "cafe", "café", "tea"],
+    "Thai": ["thai"],
+    "Korean": ["korean"],
+    "Mexican": ["mexican"],
     "Tacos": ["taco"],
-    "Italian": ["italian", "pasta", "意大利", "意面"],
-    "Indian": ["indian", "curry", "印度", "咖喱"],
-    "Desserts": ["dessert", "sweet", "甜点", "甜品"],
-    "Bakery": ["bakery", "bread", "面包"],
-    "Sandwiches": ["sandwich", "三明治"],
-    "Salads": ["salad", "沙拉"],
-    "Middle Eastern": ["middle eastern", "falafel", "halal", "清真"],
-    "Mediterranean": ["mediterranean", "地中海"],
-    "Seafood": ["seafood", "海鲜"],
-    "American": ["american", "美式"],
-    "Bagels": ["bagel", "贝果"],
+    "Italian": ["italian", "pasta"],
+    "Indian": ["indian", "curry"],
+    "Desserts": ["dessert", "sweet"],
+    "Bakery": ["bakery", "bread"],
+    "Sandwiches": ["sandwich"],
+    "Salads": ["salad"],
+    "Middle Eastern": ["middle eastern", "falafel", "halal"],
+    "Mediterranean": ["mediterranean"],
+    "Seafood": ["seafood"],
+    "American": ["american"],
+    "Bagels": ["bagel"],
 }
 FEATURE_WORDS = {
-    "vegetarian": ["vegetarian", "veggie", "素食", "吃素"],
-    "vegan": ["vegan", "纯素"],
-    "outdoor_seating": ["outdoor", "outside", "户外", "室外"],
-    "takeout": ["takeout", "take out", "to go", "外带", "打包"],
-    "delivery": ["delivery", "deliver", "外卖", "外送", "送餐"],
-    "wheelchair": ["wheelchair", "accessible", "轮椅", "无障碍"],
-    "wifi": ["wifi", "wi-fi", "study", "laptop", "学习", "自习"],
+    "vegetarian": ["vegetarian", "veggie"],
+    "vegan": ["vegan"],
+    "outdoor_seating": ["outdoor", "outside"],
+    "takeout": ["takeout", "take out", "to go"],
+    "delivery": ["delivery", "deliver"],
+    "wheelchair": ["wheelchair", "accessible"],
+    "wifi": ["wifi", "wi-fi", "study", "laptop"],
 }
 
 
@@ -377,24 +369,24 @@ def rule_filters(message: str, base: AskFilters, cuisines: list[str]) -> AskFilt
         if any(w in text for w in words) and feature not in filters.features:
             filters.features.append(feature)
 
-    if any(w in text for w in ["cheaper", "less expensive", "再便宜", "更便宜"]):
+    if any(w in text for w in ["cheaper", "less expensive"]):
         filters.max_price = max(1, (filters.max_price or 3) - 1)
-    elif any(w in text for w in ["cheap", "budget", "affordable", "便宜", "实惠"]):
+    elif any(w in text for w in ["cheap", "budget", "affordable"]):
         filters.max_price = 2
 
-    minutes = re.search(r"(\d+)\s*(?:min|minute|分钟)", text)
+    minutes = re.search(r"(\d+)\s*(?:min|minute)", text)
     if minutes:
         filters.max_walk_minutes = max(1, min(120, int(minutes.group(1))))
-    elif any(w in text for w in ["closer", "再近", "更近"]):
+    elif any(w in text for w in ["closer"]):
         filters.max_walk_minutes = max(3, (filters.max_walk_minutes or 12) - 5)
-    elif any(w in text for w in ["near", "close", "nearby", "附近", "近", "走路"]):
+    elif any(w in text for w in ["near", "close", "nearby"]):
         filters.max_walk_minutes = filters.max_walk_minutes or 10
 
-    if any(w in text for w in ["open now", "right now", "现在", "还开", "营业"]):
+    if any(w in text for w in ["open now", "right now"]):
         filters.open_now = True
-    if any(w in text for w in ["good", "best", "top", "highly rated", "好吃", "评分高"]):
+    if any(w in text for w in ["good", "best", "top", "highly rated"]):
         filters.min_rating = filters.min_rating or 4.0
-    party = re.search(r"(\d+)\s*(?:people|persons|ppl|个人|人)", text)
+    party = re.search(r"(\d+)\s*(?:people|persons|ppl)", text)
     if party:
         filters.party_size = int(party.group(1))
     return filters
@@ -443,7 +435,6 @@ def find_candidates(
     origin: tuple[float, float],
     now: datetime,
     exclude: set[str],
-    language: str = "en",
 ) -> tuple[list[dict[str, Any]], str | None]:
     """Matching places, best first, plus a note if we had to relax some limits."""
     wanted = {c.casefold() for c in filters.cuisines}
@@ -537,36 +528,23 @@ def find_candidates(
     matched.sort(key=score, reverse=True)
     for row in matched:
         row["data"]["distance_km"] = row["km"]
-    return matched[:MAX_CANDIDATES], relax_notice(notes, bool(matched), language)
+    return matched[:MAX_CANDIDATES], relax_notice(notes, bool(matched))
 
 
 RELAX_TEXT = {
-    "en": {
-        "rating": "lowered the rating limit",
-        "walk": "allowed a longer walk",
-        "hours": "included places whose hours we do not know",
-        "features": "included places that may not list your diet or feature needs",
-    },
-    "zh": {
-        "rating": "放宽了评分要求",
-        "walk": "放宽了步行时间",
-        "hours": "加入了营业时间未知的店",
-        "features": "加入了可能没有标注饮食或设施信息的店",
-    },
+    "rating": "lowered the rating limit",
+    "walk": "allowed a longer walk",
+    "hours": "included places whose hours we do not know",
+    "features": "included places that may not list your diet or feature needs",
 }
 
 
-def relax_notice(notes: list[str], found_any: bool, language: str) -> str | None:
+def relax_notice(notes: list[str], found_any: bool) -> str | None:
     if not found_any:
-        if language == "zh":
-            return "没有完全符合的店，试试去掉一个条件。"
         return "No place matched all of that. Try removing a filter."
     if not notes:
         return None
-    parts = [RELAX_TEXT[language][n] for n in notes]
-    if language == "zh":
-        return "符合条件的店太少，所以我们" + "，".join(parts) + "。"
-    return "Only a few places matched, so we " + ", ".join(parts) + "."
+    return "Only a few places matched, so we " + ", ".join(RELAX_TEXT[n] for n in notes) + "."
 
 
 def pin(restaurant: Restaurant) -> MapPin:
@@ -606,12 +584,13 @@ You get the user's request and up to 12 real restaurants from our database. Call
 Rules:
 - Choose the best 3 to 5 places for the request, best first. Use only the ids given.
 - Use only the facts given. Never invent dishes, prices, hours, or what reviews say.
-- reason: one short sentence (at most 25 words) in the user's language that links the facts
+- reason: one short sentence (at most 25 words) in English that links the facts
   to the request, like walking time, price, rating, open now, a deal, or what a review says.
 - quote_review_id: the id of one listed review of that place that supports the pick, or null.
-- intro: one or two friendly sentences in the user's language: how many good places you found
+- intro: one or two friendly sentences in English: how many good places you found
   and the main thing they have in common. Do not list the places.
-- tip: one short practical tip from the facts (like a current deal), or an empty string."""
+- tip: one short practical tip from the facts (like a current deal), or an empty string.
+- Write intro, reasons and tip in English only, even if the request is in another language."""
 
 PICK_TOOL = {
     "name": "present_picks",
@@ -647,7 +626,6 @@ def pick(
     found: list[dict[str, Any]],
     deals: dict[str, str],
     snippets: dict[str, list[dict[str, Any]]],
-    language: str,
 ) -> dict[str, Any]:
     places = []
     for row in found:
@@ -673,7 +651,7 @@ def pick(
             }
         )
     content = (
-        f"User's language: {language}\nRequest: {request_text}\n"
+        f"Request (answer in English): {request_text}\n"
         f"Filters used: {json.dumps(filters.model_dump(mode='json'), ensure_ascii=False)}\n"
         f"Places:\n{json.dumps(places, ensure_ascii=False)}"
     )
@@ -686,9 +664,7 @@ def pick(
     )
 
 
-def rule_picks(
-    found: list[dict[str, Any]], deals: dict[str, str], filters: AskFilters, language: str
-) -> dict[str, Any]:
+def rule_picks(found: list[dict[str, Any]], deals: dict[str, str]) -> dict[str, Any]:
     """Fixed sentences from the facts. Used in mock mode and when Claude is not available."""
     picks = []
     for row in found[:4]:
@@ -696,26 +672,18 @@ def rule_picks(
         parts = [", ".join(data["categories"][:2]) or "Restaurant"]
         if data["rating"]:
             parts.append(f"{data['rating']}★")
-        parts.append(f"{row['walk']} min walk" if language == "en" else f"步行 {row['walk']} 分钟")
+        parts.append(f"{row['walk']} min walk")
         if row["open"] is True:
-            parts.append("open now" if language == "en" else "现在营业")
+            parts.append("open now")
         if row["restaurant"].id in deals:
             parts.append(f"deal: {deals[row['restaurant'].id]}")
         picks.append(
             {"id": row["restaurant"].id, "reason": " · ".join(parts), "quote_review_id": None}
         )
-    if language == "zh":
-        intro = (
-            f"找到 {len(found)} 家符合条件的店，这是最合适的几家。"
-            if found
-            else "没有找到符合条件的店。"
-        )
+    if found:
+        intro = f"I found {len(found)} places that match. Here are the best ones."
     else:
-        intro = (
-            f"I found {len(found)} places that match. Here are the best ones."
-            if found
-            else "I could not find a match."
-        )
+        intro = "I could not find a match."
     return {"intro": intro, "picks": picks, "tip": ""}
 
 
