@@ -88,10 +88,8 @@ All routes start with `/api`. Try them at http://localhost:8000/docs.
 | `GET /auth/me` | Who is logged in | yes |
 | `DELETE /restaurants/{id}/reviews` | Delete your own review of this place | yes |
 | `GET /restaurants/{id}/promotions` | Events and deals that are on now or start within 30 days | no |
-| `POST /restaurants/{id}/reservations` | Ask for a table `{date, time, party_size, note}` (New York time; at least 30 minutes and at most 60 days ahead) | yes |
 | `GET /me/collection`, `PUT/DELETE /me/collection/{id}` | Saved places (wishlist) | yes |
 | `GET /me/reviews` | Your reviews | yes |
-| `GET /me/reservations`, `POST /me/reservations/{id}/cancel` | Your reservation requests | yes |
 | `GET /me/notifications`, `POST /me/notifications/seen` | Events and deals at places you saved or reviewed (`unread` = new since you last looked) | yes |
 | `GET /restaurants/{id}/google` | Live Google rating, reviews, hours and photos (or a saved copy, see `GOOGLE_CACHE_ENABLED`) | no |
 | `GET /google/usage` | Google calls used this month, our limits, and cache info | no |
