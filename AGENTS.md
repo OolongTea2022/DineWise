@@ -34,6 +34,7 @@ the team chose to keep for this class project; it can be turned off. Keep
 5. **Never commit secrets.** API keys and passwords go in `backend/.env` (ignored by git).
    Add new settings to `backend/.env.example` with a fake value.
 6. **Calls to outside APIs (like Yelp) live in `backend/app/services/`**, never in routes.
+   Claude API calls go only through `services/ai_client.py`. Keep `AI_MODE=mock` for daily work.
 
 ## Backend layers (where code goes)
 

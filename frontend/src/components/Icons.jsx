@@ -96,3 +96,29 @@ export const TagIcon = (p) => (
     <circle cx="8.5" cy="8.5" r="1.5" />
   </svg>
 );
+
+export const SparkleIcon = (p) => (
+  <svg {...base} {...p}>
+    <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z" />
+    <path d="M19 15l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7.7-2z" />
+  </svg>
+);
+
+export const BookmarkIcon = ({ filled, ...p }) => (
+  <svg {...base} fill={filled ? "currentColor" : "none"} {...p}>
+    <path d="M6.5 3.5h11v17l-5.5-4-5.5 4z" />
+  </svg>
+);
+
+export const SendIcon = (p) => (
+  <svg {...base} {...p}>
+    <path d="M4 12l16-8-6 16-2.5-6.5L4 12z" />
+  </svg>
+);
+
+export const WalkIcon = (p) => (
+  <svg {...base} {...p}>
+    <circle cx="13" cy="4.5" r="1.8" />
+    <path d="M9 21l2.5-6.5L14 17v4M11.5 14.5l1-5.5-3 1.5-1.5 3M12.5 9l2.5 2.5 3 1" />
+  </svg>
+);

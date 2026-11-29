@@ -67,6 +67,7 @@ export class ApiError extends Error {
 }
 
 export const api = {
+  aiStatus: () => request("/ai/status"),
   search: (params) => request("/restaurants", { params }),
   categories: () => request("/restaurants/categories"),
   nearby: (params) => request("/restaurants/nearby", { params }),
@@ -120,6 +121,55 @@ export function formatDistance(km) {
 export function photoUrl(url, width = 900) {
   if (!url) return null;
   return url.replace(/w=\d+/, `w=${width}`);
+}
+
+// ---------- Ask DineWise (AI search) ----------
+
+// The answer comes as a stream of Server-Sent Events: stage, filters, candidates, result.
+// onEvent(name, data) is called for each one as soon as it arrives.
+export async function askStream(body, onEvent, signal) {
+  const headers = { "Content-Type": "application/json" };
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  let response;
+  try {
+    response = await fetch("/api/ai/ask", {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+      signal,
+    });
+  } catch (error) {
+    if (error.name === "AbortError") throw error;
+    throw new ApiError("Cannot reach the server. Is the backend running?", 0);
+  }
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+    const message =
+      data && typeof data.detail === "string" ? data.detail : `Something went wrong (${response.status})`;
+    throw new ApiError(message, response.status);
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let end = buffer.indexOf("\n\n");
+    while (end >= 0) {
+      const block = buffer.slice(0, end);
+      buffer = buffer.slice(end + 2);
+      let name = "message";
+      let data = "";
+      for (const line of block.split("\n")) {
+        if (line.startsWith("event: ")) name = line.slice(7);
+        else if (line.startsWith("data: ")) data += line.slice(6);
+      }
+      if (data) onEvent(name, JSON.parse(data));
+      end = buffer.indexOf("\n\n");
+    }
+  }
 }
 
 // ---------- Dates and times (all shown in New York time) ----------
