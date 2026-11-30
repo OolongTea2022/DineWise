@@ -123,10 +123,10 @@ export const DEFAULT_PLACE = PLACES[0];
 // What the $ signs mean on DineWise. Same rule as price_from_amount() in the backend:
 // the level comes from the median price per person that reviewers reported.
 export const PRICE_LEVELS = [
-  { level: 1, signs: "$", range: "up to $15" },
-  { level: 2, signs: "$$", range: "$16 to $30" },
-  { level: 3, signs: "$$$", range: "$31 to $60" },
-  { level: 4, signs: "$$$$", range: "over $60" },
+  { level: 1, signs: "$", range: "up to $15", short: "≤$15" },
+  { level: 2, signs: "$$", range: "$16 to $30", short: "$16–30" },
+  { level: 3, signs: "$$$", range: "$31 to $60", short: "$31–60" },
+  { level: 4, signs: "$$$$", range: "over $60", short: "$60+" },
 ];
 
 // "$$ · ~$22" when reviewers reported prices, "$$ est." when the level is only a guess.
