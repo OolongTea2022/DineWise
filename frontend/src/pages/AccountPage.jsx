@@ -1,17 +1,20 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { api, formatLocalDate, formatLocalTime, promotionWhen } from "../api.js";
+import { api, formatLocalDate, formatLocalTime, photoUrl, promotionWhen, timeAgo } from "../api.js";
 import ConfirmButton from "../components/ConfirmButton.jsx";
+import DeepDive from "../components/DeepDive.jsx";
 import Stars from "../components/Stars.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 
-// "My account": the user's reservations, reviews, and events/deals at their places.
+// "My account": the user's reservations, reviews, deep dive reports, and events/deals.
 export default function AccountPage() {
   const { user, checking } = useAuth();
   const location = useLocation();
   const [reservations, setReservations] = useState(null);
   const [reviews, setReviews] = useState(null);
   const [notifications, setNotifications] = useState(null);
+  const [dives, setDives] = useState(null); // "My deep dives"
+  const [openDive, setOpenDive] = useState(null); // the report shown in the panel
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -23,6 +26,10 @@ export default function AccountPage() {
         setNotifications(n);
       })
       .catch((e) => setError(e.message));
+    api
+      .myDeepDives()
+      .then(setDives)
+      .catch(() => setDives([]));
   }, [user]);
 
   // Jump to a section when the address has #notifications, #reservations or #reviews.
@@ -155,6 +162,62 @@ export default function AccountPage() {
             ))}
           </ul>
         )}
+      </section>
+
+      <section className="account-section" id="deep-dives">
+        <h2>My deep dives</h2>
+        <p className="muted small">
+          Web research reports you opened. Opening one again is free. Reports older than 7 days may be
+          out of date; you can search again from the report.
+        </p>
+        {dives === null ? (
+          <p className="muted">Loading...</p>
+        ) : dives.length === 0 ? (
+          <p className="empty">
+            No deep dives yet. Try &quot;Deep dive&quot; on a restaurant page or in{" "}
+            <Link to="/ask">Ask DineWise</Link>.
+          </p>
+        ) : (
+          <ul className="dive-list">
+            {dives.map((d) => (
+              <li key={d.restaurant_id}>
+                <button
+                  className="dive-list-item"
+                  onClick={() =>
+                    setOpenDive({ id: d.restaurant_id, name: d.name, meta: d.categories[0] })
+                  }
+                >
+                  <span className="dive-list-photo">
+                    {d.photo_url && <img src={photoUrl(d.photo_url, 200)} alt="" loading="lazy" />}
+                  </span>
+                  <span className="dive-list-main">
+                    <span className="dive-list-name">{d.name}</span>
+                    <span className="dive-list-meta">
+                      {d.is_mock ? "Demo report" : "Researched"} {timeAgo(d.created_at)}
+                      {d.stale && <span className="dive-list-stale"> · may be out of date</span>}
+                    </span>
+                    {(d.red_flags.length > 0 || d.must_try.length > 0) && (
+                      <span className="dive-list-tags">
+                        {d.red_flags.map((f) => (
+                          <span key={f} className="dive-flag small">
+                            ⚠ {f}
+                          </span>
+                        ))}
+                        {d.must_try.slice(0, 2).map((t) => (
+                          <span key={t} className="dive-tag dish">
+                            {t}
+                          </span>
+                        ))}
+                      </span>
+                    )}
+                    <span className="dive-list-summary">{d.summary}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {openDive && <DeepDive places={[openDive]} onClose={() => setOpenDive(null)} />}
       </section>
 
       <section className="account-section" id="notifications">

@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { api } from "../api.js";
+import { api, PRICE_LEVELS } from "../api.js";
 import { SearchIcon, SparkleIcon } from "../components/Icons.jsx";
 import { ForkMark } from "../components/Logo.jsx";
+import PriceLegend from "../components/PriceLegend.jsx";
 import { CardGrid, CardSkeletons } from "../components/RestaurantCard.jsx";
 import ReviewCarousel from "../components/ReviewCarousel.jsx";
 
@@ -166,11 +167,12 @@ export default function HomePage() {
                 key={level}
                 className={maxPrice === String(level) ? "on" : ""}
                 onClick={() => update("max_price", maxPrice === String(level) ? "" : String(level))}
-                title={`Up to ${"$".repeat(level)}`}
+                title={`Up to ${PRICE_LEVELS[level - 1].signs}: ${PRICE_LEVELS[level - 1].range} per person`}
               >
                 {"$".repeat(level)}
               </button>
             ))}
+            <PriceLegend light />
           </div>
           <label className="sort-select">
             <span className="sr-only">Sort</span>

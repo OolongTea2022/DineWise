@@ -162,11 +162,27 @@ class DeepDiveSource(BaseModel):
     title: str
     url: str
     site: str  # like "reddit.com"
+    kind: str = "web"  # reddit, yelp, social, maps, delivery, official, web (for the chart)
 
 
 class DeepDivePoint(BaseModel):
-    text: str
+    text: str  # key words are marked like **this** (the page highlights them)
     sources: list[int] = []  # numbers of DeepDiveSource
+
+
+class DeepDiveTag(BaseModel):
+    """A short label for the "At a glance" part, like "Honey garlic shrimp"."""
+
+    label: str
+    sources: list[int] = []
+
+
+class DeepDiveTone(BaseModel):
+    """How positive the pages were overall."""
+
+    level: Literal["very_positive", "mostly_positive", "mixed", "mostly_negative"]
+    why: str
+    sources: list[int] = []
 
 
 class DeepDiveReport(BaseModel):
@@ -178,13 +194,46 @@ class DeepDiveReport(BaseModel):
     complaints: list[DeepDivePoint] = []
     tips: list[DeepDivePoint] = []  # waits, booking, best time, prices
     buzz: list[DeepDivePoint] = []  # social media, press, lists
+    must_try: list[DeepDiveTag] = []  # "At a glance": dishes to order
+    best_for: list[DeepDiveTag] = []  # like "Quick lunch", "Groups"
+    red_flags: list[DeepDiveTag] = []  # like "May have moved", "Cash only"
+    tone: DeepDiveTone | None = None
+    web_price: DeepDivePoint | None = None  # real prices seen on the web, like "Bowls $15-19"
     match: Literal["high", "medium", "low"] = "medium"  # how sure we are it is the same place
     match_note: str = ""
     searches: list[str] = []  # what the AI searched for
     sources: list[DeepDiveSource] = []
     created_at: datetime
     from_cache: bool = False
+    stale: bool = False  # older than AI_DEEP_DIVE_CACHE_DAYS: may be out of date
     is_mock: bool = False
+    photo_url: str | None = None  # for the top of the report (not saved with it)
+
+
+class SavedDeepDive(BaseModel):
+    """A report we already have (opening it is free), or one that is being made now."""
+
+    restaurant_id: str
+    created_at: datetime | None = None
+    stale: bool = False
+    running: bool = False
+
+
+class MyDeepDive(BaseModel):
+    """One line in "My deep dives" on the account page."""
+
+    restaurant_id: str
+    name: str
+    categories: list[str] = []
+    photo_url: str | None = None
+    created_at: datetime  # when the report was made
+    viewed_at: datetime  # when this user last opened it
+    stale: bool = False
+    is_mock: bool = False
+    summary: str = ""
+    must_try: list[str] = []
+    red_flags: list[str] = []
+    tone: str | None = None
 
 
 class DeepDiveStatus(BaseModel):

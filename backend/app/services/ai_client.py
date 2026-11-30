@@ -4,6 +4,7 @@ Every call is counted in the monthly api_usage counter ("ai_call"). When the cou
 reaches AI_MONTHLY_LIMIT we stop calling, and the AI search falls back to simple rules.
 """
 
+import logging
 from collections.abc import Callable
 from typing import Any
 
@@ -13,6 +14,8 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.crud import api_usage as api_usage_crud
 from app.services.google_places import current_month
+
+log = logging.getLogger(__name__)
 
 AI_CALL_KIND = "ai_call"
 WEB_SEARCH_KIND = "web_search"
@@ -113,7 +116,9 @@ def research(
         try:
             with _client().messages.stream(
                 model=settings.AI_MODEL,
-                max_tokens=3000,
+                # The model may think before it writes, and the report is long, so give it room.
+                # (With 3000 the report was sometimes cut off in the middle.)
+                max_tokens=8000,
                 system=system,
                 messages=messages,
                 tools=[web_search, report_tool],
@@ -142,6 +147,8 @@ def research(
         searches = getattr(server_use, "web_search_requests", 0) or 0
         for _ in range(searches):
             api_usage_crud.try_use(db, WEB_SEARCH_KIND, month, settings.AI_WEB_SEARCH_MONTHLY_LIMIT)
+        if message.stop_reason == "max_tokens":
+            log.warning("The deep dive report was cut off (max_tokens)")
         for block in message.content:
             if block.type == "tool_use" and block.name == report_tool["name"]:
                 return dict(block.input), results

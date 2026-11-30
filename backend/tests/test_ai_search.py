@@ -96,7 +96,7 @@ def test_mock_mode_uses_word_rules(client, places, ai_mode):
     assert filters["cuisines"] == ["Thai"]
     assert filters["max_price"] == 2
     assert filters["max_walk_minutes"] == 10
-    assert {c["label"] for c in data["filters"]["chips"]} >= {"Thai", "$$ or less"}
+    assert {c["label"] for c in data["filters"]["chips"]} >= {"Thai", "$$ or less (up to $30)"}
     result = data["result"]
     assert result["is_mock"] is True
     assert ids(result)[:2] == ["t-ai-thai", "t-ai-thai2"]  # the far one is out of reach

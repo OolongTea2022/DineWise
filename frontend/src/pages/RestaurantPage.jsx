@@ -11,7 +11,8 @@ import {
   ShieldIcon,
   SparkleIcon,
 } from "../components/Icons.jsx";
-import DeepDive from "../components/DeepDive.jsx";
+import DeepDive, { diveLabel, useSavedDives } from "../components/DeepDive.jsx";
+import PriceLegend from "../components/PriceLegend.jsx";
 import MapView from "../components/MapView.jsx";
 import Stars, { StarPicker } from "../components/Stars.jsx";
 import {
@@ -41,6 +42,8 @@ export default function RestaurantPage() {
   const [saving, setSaving] = useState(false);
   const [reviewTab, setReviewTab] = useState("ours");
   const [diving, setDiving] = useState(false); // the AI "Deep dive" panel
+  const [diveRefresh, setDiveRefresh] = useState(0);
+  const savedDives = useSavedDives(user ? [id] : [], diveRefresh);
   const google = useGoogle(id);
   const googleOk = google?.status === "ok";
 
@@ -157,7 +160,9 @@ export default function RestaurantPage() {
                 <span className="dot-sep">{restaurant.price}</span>
                 <span className="dot-sep">{restaurant.categories.join(", ")}</span>
               </div>
-              <p className="price-note">{priceNote(restaurant)}</p>
+              <p className="price-note">
+                {priceNote(restaurant)} <PriceLegend />
+              </p>
               <GoogleRatingChip google={google} />
             </div>
             <div className="title-actions">
@@ -175,14 +180,14 @@ export default function RestaurantPage() {
                 {picked2 ? "In compare" : "Compare"}
               </button>
               <button
-                className="icon-btn ai"
+                className={`icon-btn ai${savedDives[id] ? " ready" : ""}`}
                 onClick={() =>
                   user ? setDiving(true) : navigate("/login", { state: { from: location.pathname } })
                 }
                 title="The AI searches the web and sums up what people say"
               >
                 <SparkleIcon />
-                Deep dive
+                {diveLabel([id], savedDives)}
               </button>
             </div>
           </div>
@@ -190,7 +195,10 @@ export default function RestaurantPage() {
           {diving && (
             <DeepDive
               places={[{ id: restaurant.id, name: restaurant.name, meta: restaurant.categories[0] }]}
-              onClose={() => setDiving(false)}
+              onClose={() => {
+                setDiving(false);
+                setDiveRefresh((n) => n + 1);
+              }}
             />
           )}
 
@@ -419,7 +427,7 @@ function priceNote(restaurant) {
       count === 1 ? "review" : "reviews"
     })`;
   }
-  return "Price level is a guess from the cuisine. Add what you paid in your review.";
+  return "No price reports yet, so the level is only a guess from the type of food.";
 }
 
 function ReviewForm({ restaurantId, existing, onSaved }) {

@@ -34,7 +34,10 @@ Design (Figma): https://www.figma.com/design/M8YoDcJwwSCr9QG5kgsGhe/DineWise?nod
   walking from NYU Tandon, your location, an address, or a point you tap on the map.
 - **Deep dive (AI, needs login)**: on an AI answer, a restaurant page or the compare page, the
   AI searches the web (Reddit, blogs, food sites, social media) about one or two places and sums
-  up what people say. Every point links to the web page it came from. Details below.
+  up what people say. The report starts with "At a glance": warnings, dishes to try, who it suits,
+  the overall tone, prices seen online, and a chart of where the information comes from. Key words
+  are highlighted, and every point links to the web page it came from. Reports are kept, and
+  **My account → My deep dives** lists the ones you opened. Details below.
 
 ## Where the data comes from
 
@@ -153,7 +156,9 @@ at most one request per second, New York City only).
 **Deep dive.** This is a small agent: Claude decides by itself what to search for and how many
 times (Anthropic's web search tool, at most `AI_DEEP_DIVE_MAX_SEARCHES`), then writes a report
 with our `write_report` tool (`services/deep_dive.py`). Our code keeps only points whose source
-URL really came back from those searches. Reports are saved for `AI_DEEP_DIVE_CACHE_DAYS` (7), so
-opening one again is free. Limits: `AI_DEEP_DIVE_DAILY_LIMIT` (10 per user per day) and
+URL really came back from those searches. Reports are saved and free to open again; after
+`AI_DEEP_DIVE_CACHE_DAYS` (7) they are marked "may be out of date" and the user can search again.
+The research runs as a background job on the server, so closing the panel does not lose it (and
+does not cost a second deep dive). Limits: `AI_DEEP_DIVE_DAILY_LIMIT` (10 per user per day) and
 `AI_WEB_SEARCH_MONTHLY_LIMIT` (500 searches per month, $10 per 1,000). One deep dive costs about
 $0.03 to $0.06 and takes 10 to 20 seconds. In mock mode it shows a demo report from our own data.

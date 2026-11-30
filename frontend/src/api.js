@@ -73,6 +73,8 @@ export const api = {
   updateConversation: (id, body) => request(`/ai/conversations/${id}`, { method: "PATCH", body }),
   deleteConversation: (id) => request(`/ai/conversations/${id}`, { method: "DELETE" }),
   deepDiveStatus: () => request("/ai/deep-dive/status"),
+  savedDeepDives: (ids) => request("/ai/deep-dive/saved", { params: { ids: ids.join(",") } }),
+  myDeepDives: () => request("/ai/deep-dives"),
   searchAddress: (q) => request("/geo/search", { params: { q } }),
   search: (params) => request("/restaurants", { params }),
   categories: () => request("/restaurants/categories"),
@@ -117,6 +119,22 @@ export const PLACES = [
   { name: "Brooklyn Heights", latitude: 40.6959, longitude: -73.9937 },
 ];
 export const DEFAULT_PLACE = PLACES[0];
+
+// What the $ signs mean on DineWise. Same rule as price_from_amount() in the backend:
+// the level comes from the median price per person that reviewers reported.
+export const PRICE_LEVELS = [
+  { level: 1, signs: "$", range: "up to $15" },
+  { level: 2, signs: "$$", range: "$16 to $30" },
+  { level: 3, signs: "$$$", range: "$31 to $60" },
+  { level: 4, signs: "$$$$", range: "over $60" },
+];
+
+// "$$ · ~$22" when reviewers reported prices, "$$ est." when the level is only a guess.
+export function priceText(restaurant) {
+  if (!restaurant?.price) return "";
+  if (restaurant.price_per_person) return `${restaurant.price} · ~$${restaurant.price_per_person}`;
+  return `${restaurant.price} est.`;
+}
 
 export function formatDistance(km) {
   if (km === null || km === undefined) return "";

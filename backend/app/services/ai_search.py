@@ -67,6 +67,8 @@ FEATURE_LABELS = {
     "wifi": "Wi-Fi",
 }
 PRICE_SIGNS = {1: "$", 2: "$$", 3: "$$$", 4: "$$$$"}
+# The same scale as restaurant_service.price_from_amount() (price per person).
+PRICE_LIMITS = {1: "up to $15", 2: "up to $30", 3: "up to $60", 4: "any price"}
 
 
 # ---------- Limits ----------
@@ -416,7 +418,8 @@ def chips(filters: AskFilters) -> list[Chip]:
     """Short labels for the filters. The key tells the page which filter to remove."""
     result = [Chip(key=f"cuisine:{c}", label=c) for c in filters.cuisines]
     if filters.max_price:
-        result.append(Chip(key="price", label=f"{PRICE_SIGNS[filters.max_price]} or less"))
+        signs, limit = PRICE_SIGNS[filters.max_price], PRICE_LIMITS[filters.max_price]
+        result.append(Chip(key="price", label=f"{signs} or less ({limit})"))
     if filters.min_rating:
         result.append(Chip(key="rating", label=f"{filters.min_rating:g}★ and up"))
     if filters.max_walk_minutes:

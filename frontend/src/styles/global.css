@@ -3434,6 +3434,85 @@ h3 {
   cursor: pointer;
 }
 
+/* "What do the $ signs mean?" */
+.price-legend {
+  position: relative;
+  display: inline-flex;
+  vertical-align: middle;
+}
+
+.price-legend-button {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.price-legend.light .price-legend-button {
+  align-self: center;
+  margin-left: 4px;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.price-legend-box {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 280px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 16px 36px rgba(60, 40, 20, 0.22);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.45;
+  text-align: left;
+  white-space: normal;
+  animation: ask-up 0.2s ease both;
+}
+
+.price-legend-rows {
+  display: grid;
+  gap: 3px;
+}
+
+.price-legend-rows b {
+  display: inline-block;
+  min-width: 34px;
+  color: var(--green-dark);
+}
+
+.price-legend-note {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+@media (max-width: 600px) {
+  .price-legend-box {
+    position: fixed;
+    top: auto;
+    right: 16px;
+    bottom: 16px;
+    left: 16px;
+    width: auto;
+  }
+}
+
 /* Ask DineWise: head actions and history */
 .ask-head {
   position: relative;
@@ -3950,6 +4029,407 @@ h3 {
   vertical-align: -3px;
 }
 
+/* Deep dive report: banner, "At a glance", highlights, sources chart, side by side */
+.dive-report mark {
+  padding: 0 2px;
+  border-radius: 3px;
+  background: linear-gradient(transparent 45%, #ffe08a 45%);
+  color: inherit;
+  font-weight: 600;
+}
+
+.dive-banner {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 92px;
+  margin: -16px -18px 14px;
+  padding: 16px 18px 14px;
+  border-radius: 18px 18px 0 0;
+  overflow: hidden;
+  background: linear-gradient(135deg, #3d4a33, #6b8158);
+  color: #fff;
+}
+
+.dive-banner img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.dive-banner::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.05), rgba(0, 0, 0, 0.65));
+}
+
+.dive-banner-text,
+.dive-when {
+  position: relative;
+  z-index: 1;
+}
+
+.dive-banner:has(img) {
+  min-height: 150px;
+}
+
+.dive-banner-text a {
+  color: #fff;
+  font-family: var(--serif);
+  font-size: 26px;
+  line-height: 1.1;
+  text-decoration: none;
+}
+
+.dive-banner-text span {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  opacity: 0.9;
+}
+
+.dive-when {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.dive-when.stale {
+  background: #fdf3dc;
+  color: #8a5a00;
+}
+
+.dive-wait {
+  margin: -4px 0 10px;
+}
+
+.dive-glance {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+  animation: ask-up 0.35s ease both;
+}
+
+.dive-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.dive-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #fde8e6;
+  color: #a1251c;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.dive-glance-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.dive-glance-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f7f1ea;
+}
+
+.dive-glance-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.dive-glance-why {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.dive-tone {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.dive-tone-bar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 3px;
+  width: 96px;
+}
+
+.dive-tone-bar span {
+  height: 8px;
+  border-radius: 4px;
+  background: #e6ddd2;
+}
+
+.dive-tone-bar span:nth-child(1).on {
+  background: #d9534f;
+}
+
+.dive-tone-bar span:nth-child(2).on {
+  background: #e0a53a;
+}
+
+.dive-tone-bar span:nth-child(3).on {
+  background: #8fb26f;
+}
+
+.dive-tone-bar span:nth-child(4).on {
+  background: var(--green-dark);
+}
+
+.dive-tone.step0 strong {
+  color: #b3261e;
+}
+
+.dive-tone.step2 strong,
+.dive-tone.step3 strong {
+  color: var(--green-dark);
+}
+
+.dive-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.dive-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.dive-tag.dish {
+  background: #fdeee5;
+  color: var(--orange-dark);
+}
+
+.dive-tag.fit {
+  background: #eef2e8;
+  color: var(--green-dark);
+}
+
+.dive-price {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.dive-mix-title {
+  display: block;
+  margin: 16px 0 6px;
+}
+
+.dive-mix-bar {
+  display: flex;
+  gap: 2px;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 5px;
+}
+
+.dive-mix-bar span {
+  animation: dive-grow 0.6s ease both;
+  transform-origin: left;
+}
+
+@keyframes dive-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+.dive-mix-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.dive-mix-legend i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 3px;
+  border-radius: 2px;
+}
+
+.dive-section .link-button {
+  margin: 2px 0 0 18px;
+}
+
+.dive-side {
+  margin: 0 0 16px;
+  overflow-x: auto;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  animation: ask-up 0.35s ease both;
+}
+
+.dive-side table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.dive-side th,
+.dive-side td {
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--soft-line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.dive-side thead th {
+  font-family: var(--serif);
+  font-size: 17px;
+  font-weight: 400;
+}
+
+.dive-side tbody th {
+  width: 22%;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.dive-side tr:last-child th,
+.dive-side tr:last-child td {
+  border-bottom: 0;
+}
+
+.dive-side-flag {
+  color: #a1251c;
+  font-weight: 600;
+}
+
+.ask-actions button.ask-dive-button.ready,
+.icon-btn.ai.ready {
+  border-color: #b9cba6;
+  background: #eef2e8;
+  color: var(--green-dark);
+}
+
+/* "My deep dives" on the account page */
+.dive-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.dive-list-item {
+  display: flex;
+  gap: 14px;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--soft-line);
+  border-radius: 16px;
+  background: var(--surface);
+  font: inherit;
+  text-align: left;
+  color: var(--ink);
+  cursor: pointer;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.dive-list-item:hover {
+  border-color: var(--orange);
+  box-shadow: var(--shadow);
+}
+
+.dive-list-photo {
+  flex: none;
+  width: 84px;
+  height: 84px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #3d4a33, #6b8158);
+}
+
+.dive-list-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.dive-list-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.dive-list-name {
+  font-family: var(--serif);
+  font-size: 19px;
+}
+
+.dive-list-meta {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.dive-list-stale {
+  color: #8a5a00;
+  font-weight: 600;
+}
+
+.dive-list-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.dive-flag.small,
+.dive-list-tags .dive-tag {
+  padding: 2px 9px;
+  font-size: 12px;
+}
+
+.dive-list-summary {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  font-size: 13px;
+  color: var(--muted);
+}
+
 /* Deep dive panel */
 body.no-scroll {
   overflow: hidden;
@@ -3964,6 +4444,8 @@ body.no-scroll {
   justify-content: center;
   padding: 40px 16px;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
   background: rgba(30, 22, 15, 0.45);
   animation: fade 0.2s ease both;
 }
@@ -4300,15 +4782,38 @@ body.no-scroll {
 }
 
 @media (max-width: 760px) {
+  /* Phone: the sheet fills the screen and grows with its content (no backdrop showing
+     below it), and the scrollbar is hidden like in phone apps. */
   .dive-backdrop {
+    display: block;
     padding: 0;
-    align-items: stretch;
+    scrollbar-width: none;
+  }
+
+  .dive-backdrop::-webkit-scrollbar {
+    display: none;
   }
 
   .dive-sheet {
     min-height: 100%;
+    min-height: 100dvh;
     padding: 16px 16px 30px;
     border-radius: 0;
+  }
+
+  .dive-glance-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .dive-banner {
+    margin: -14px -14px 14px;
+    padding: 14px;
+  }
+
+  .dive-side th,
+  .dive-side td {
+    padding: 7px 8px;
+    font-size: 12px;
   }
 
   .dive-head h2 {
@@ -4356,6 +4861,9 @@ body.no-scroll {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .dive-mix-bar span,
+  .dive-glance,
+  .dive-side,
   .ask-route,
   .dive-section,
   .dive-site,
