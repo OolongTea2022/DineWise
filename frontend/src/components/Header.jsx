@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
+import { SparkleIcon } from "./Icons.jsx";
 import { ForkMark } from "./Logo.jsx";
 import NotificationBell from "./NotificationBell.jsx";
 
@@ -42,6 +43,10 @@ export default function Header() {
           </NavLink>
         </nav>
         <div className="header-user" ref={menuRef}>
+          {/* Phones hide the "ask AI" text link, so they get this round button instead. */}
+          <NavLink to="/ask" className="header-ask" aria-label="Ask DineWise (AI)" title="Ask DineWise (AI)">
+            <SparkleIcon width={18} height={18} />
+          </NavLink>
           {user && <NotificationBell />}
           <button
             className={`avatar ${user ? "signed-in" : ""}`}

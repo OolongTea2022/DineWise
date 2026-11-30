@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api, formatDistance, photoUrl } from "../api.js";
+import DeepDive from "../components/DeepDive.jsx";
+import { SparkleIcon } from "../components/Icons.jsx";
 import RestaurantPicker from "../components/RestaurantPicker.jsx";
 import Stars from "../components/Stars.jsx";
+import { useAuth } from "../context/AuthContext.jsx";
 import { useCompare } from "../context/CompareContext.jsx";
 
 const ROWS = [
@@ -32,6 +35,9 @@ export default function ComparePage() {
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [diving, setDiving] = useState(false); // the AI "Deep dive" panel
+  const { user } = useAuth();
+  const navigate = useNavigate();
 
   useEffect(() => {
     if (!left || !right) {
@@ -100,6 +106,27 @@ export default function ComparePage() {
               </>
             )}
           </div>
+
+          <div className="compare-ai">
+            <span>
+              <SparkleIcon width={18} height={18} /> Want more than numbers? The AI reads what people say
+              about both places on the web.
+            </span>
+            <button
+              className="btn btn-small btn-orange"
+              onClick={() =>
+                user ? setDiving(true) : navigate("/login", { state: { from: `/compare?${params}` } })
+              }
+            >
+              Deep dive both
+            </button>
+          </div>
+          {diving && (
+            <DeepDive
+              places={sides.map((s) => ({ id: s.id, name: s.name, meta: details[s.id]?.categories?.[0] }))}
+              onClose={() => setDiving(false)}
+            />
+          )}
 
           <div className="compare-table">
             <div className="compare-heads">

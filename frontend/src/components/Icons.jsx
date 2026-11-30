@@ -122,3 +122,36 @@ export const WalkIcon = (p) => (
     <path d="M9 21l2.5-6.5L14 17v4M11.5 14.5l1-5.5-3 1.5-1.5 3M12.5 9l2.5 2.5 3 1" />
   </svg>
 );
+
+export const HistoryIcon = (p) => (
+  <svg {...base} {...p}>
+    <path d="M3.5 12a8.5 8.5 0 1 0 2.5-6" />
+    <path d="M3.5 4v4h4M12 7.5V12l3 2" />
+  </svg>
+);
+
+export const PlusIcon = (p) => (
+  <svg {...base} {...p}>
+    <path d="M12 5v14M5 12h14" />
+  </svg>
+);
+
+export const TargetIcon = (p) => (
+  <svg {...base} {...p}>
+    <circle cx="12" cy="12" r="7" />
+    <circle cx="12" cy="12" r="2.5" />
+    <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+  </svg>
+);
+
+export const ExternalIcon = (p) => (
+  <svg {...base} {...p}>
+    <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+  </svg>
+);
+
+export const TrashIcon = (p) => (
+  <svg {...base} {...p}>
+    <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+  </svg>
+);

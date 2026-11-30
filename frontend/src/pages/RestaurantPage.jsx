@@ -9,7 +9,9 @@ import {
   PhoneIcon,
   PinIcon,
   ShieldIcon,
+  SparkleIcon,
 } from "../components/Icons.jsx";
+import DeepDive from "../components/DeepDive.jsx";
 import MapView from "../components/MapView.jsx";
 import Stars, { StarPicker } from "../components/Stars.jsx";
 import {
@@ -38,6 +40,7 @@ export default function RestaurantPage() {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [reviewTab, setReviewTab] = useState("ours");
+  const [diving, setDiving] = useState(false); // the AI "Deep dive" panel
   const google = useGoogle(id);
   const googleOk = google?.status === "ok";
 
@@ -171,8 +174,25 @@ export default function RestaurantPage() {
                 <CompareIcon />
                 {picked2 ? "In compare" : "Compare"}
               </button>
+              <button
+                className="icon-btn ai"
+                onClick={() =>
+                  user ? setDiving(true) : navigate("/login", { state: { from: location.pathname } })
+                }
+                title="The AI searches the web and sums up what people say"
+              >
+                <SparkleIcon />
+                Deep dive
+              </button>
             </div>
           </div>
+
+          {diving && (
+            <DeepDive
+              places={[{ id: restaurant.id, name: restaurant.name, meta: restaurant.categories[0] }]}
+              onClose={() => setDiving(false)}
+            />
+          )}
 
           {other && picked2 && (
             <div className="notice">

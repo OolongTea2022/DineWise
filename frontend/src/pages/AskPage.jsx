@@ -1,26 +1,34 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { api, askStream, photoUrl } from "../api.js";
+import { api, askStream, directionsUrl, photoUrl } from "../api.js";
+import AskHistory from "../components/AskHistory.jsx";
 import AskMap from "../components/AskMap.jsx";
+import DeepDive from "../components/DeepDive.jsx";
 import {
   BookmarkIcon,
   CloseIcon,
   CompareIcon,
+  ExternalIcon,
   HeartIcon,
+  HistoryIcon,
+  PinIcon,
+  PlusIcon,
   SendIcon,
   SparkleIcon,
   WalkIcon,
 } from "../components/Icons.jsx";
+import StartPicker, { TANDON } from "../components/StartPicker.jsx";
 import Stars from "../components/Stars.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useCompare } from "../context/CompareContext.jsx";
 
 // "Ask DineWise": write what you want in plain words, get real places on a map.
 // Each question is one "turn". The answer arrives in steps (see backend ai_search.py):
-//   stage -> filters (chips) -> candidates (dots on the map) -> result (cards + pins).
+//   stage -> filters (chips) -> candidates (dots on the map) -> result (cards + routes).
+// Every answer is saved in a conversation on the server, so the user can leave and come
+// back (?c=<id> in the address, and the last one is opened again automatically).
 
-const ORIGIN = { latitude: 40.6942, longitude: -73.9866 }; // NYU Tandon
-const LATER_KEY = "dinewise_ask_later";
+const LAST_KEY = "dinewise_ask_conversation";
 const EXAMPLES = [
   "Cheap lunch within a 10 minute walk",
   "4 of us, one is vegetarian, under $20 each",
@@ -29,42 +37,71 @@ const EXAMPLES = [
 ];
 const STAGES = [
   ["understanding", "Understanding what you want"],
-  ["searching", "Searching places near Tandon"],
+  ["searching", "Finding places and walking routes"],
   ["picking", "Picking the best ones"],
 ];
 
-function loadLater() {
+function readLast() {
   try {
-    return JSON.parse(localStorage.getItem(LATER_KEY)) || [];
+    return localStorage.getItem(LAST_KEY);
   } catch {
-    return [];
+    return null;
   }
 }
 
-function saveLater(list) {
+function writeLast(id) {
   try {
-    localStorage.setItem(LATER_KEY, JSON.stringify(list));
+    if (id) localStorage.setItem(LAST_KEY, String(id));
+    else localStorage.removeItem(LAST_KEY);
   } catch {
-    // Private mode: the list just lasts until the page is closed.
+    // Private mode: we just do not reopen it next time.
   }
 }
 
-// Pins for the map from a turn's picks.
+function samePoint(a, b) {
+  return a && b && Math.abs(a.latitude - b.latitude) < 0.0005 && Math.abs(a.longitude - b.longitude) < 0.0005;
+}
+
+// Pins (and routes) for the map from a turn's picks.
 function pickPins(turn) {
+  const from = turn?.result?.origin || null;
   return (turn?.result?.picks || []).map((p) => ({
     id: p.restaurant.id,
     name: p.restaurant.name,
     latitude: p.restaurant.latitude,
     longitude: p.restaurant.longitude,
     walk: p.walk_minutes,
+    route: p.route,
+    from,
   }));
+}
+
+// A saved turn from the server, in the shape the page uses.
+function fromSaved(turn, index) {
+  return {
+    key: `saved-${index}-${turn.asked_at}`,
+    message: turn.message || turn.understood || "Search",
+    state: "done",
+    filters: turn.filters,
+    chips: turn.chips,
+    understood: turn.understood,
+    result: turn.result,
+    candidates: [],
+    restored: true, // no typing animation for old answers
+  };
 }
 
 export default function AskPage() {
   const { user, checking } = useAuth();
   const [params, setParams] = useSearchParams();
   const [turns, setTurns] = useState([]);
-  const [later, setLater] = useState(loadLater);
+  const [later, setLater] = useState([]);
+  const [conversationId, setConversationId] = useState(null);
+  const [origin, setOrigin] = useState(TANDON);
+  const [picking, setPicking] = useState(false); // "pick a point on the map" mode
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [restoring, setRestoring] = useState(false);
+  const [dive, setDive] = useState(null); // places for the deep dive panel
   const [input, setInput] = useState("");
   const [status, setStatus] = useState(null);
   const [activeId, setActiveId] = useState(null); // hovered card or pin
@@ -78,18 +115,72 @@ export default function AskPage() {
   const current = turns[turns.length - 1];
 
   useEffect(() => {
-    if (user) api.aiStatus().then(setStatus).catch(() => {});
+    if (user)
+      api
+        .aiStatus()
+        .then(setStatus)
+        .catch(() => {});
   }, [user]);
 
-  useEffect(() => saveLater(later), [later]);
   useEffect(() => () => abortRef.current?.abort(), []);
 
+  // Show a saved conversation (from ?c=, the history list, or the last one used).
+  const openConversation = useCallback(
+    async (id, { quiet = false } = {}) => {
+      abortRef.current?.abort();
+      setRestoring(true);
+      try {
+        const saved = await api.conversation(id);
+        setTurns(saved.turns.map(fromSaved));
+        setLater(saved.later);
+        setOrigin(saved.origin || TANDON);
+        setConversationId(saved.id);
+        writeLast(saved.id);
+        setParams({ c: String(saved.id) }, { replace: true });
+        setHistoryOpen(false);
+        setTimeout(() => threadEnd.current?.scrollIntoView({ block: "end" }), 60);
+      } catch {
+        writeLast(null);
+        if (!quiet) setParams({}, { replace: true });
+      } finally {
+        setRestoring(false);
+      }
+    },
+    [setParams],
+  );
+
+  function newConversation() {
+    abortRef.current?.abort();
+    setTurns([]);
+    setLater([]);
+    setConversationId(null);
+    setOrigin(TANDON);
+    setPicking(false);
+    setHistoryOpen(false);
+    writeLast(null);
+    setParams({}, { replace: true });
+  }
+
+  // On first load: open ?c=<id>, or the last conversation (unless ?q= starts a new one).
+  const restoredRef = useRef(false);
+  useEffect(() => {
+    if (!user || restoredRef.current) return;
+    restoredRef.current = true;
+    if (params.get("q")) return;
+    const id = params.get("c") || readLast();
+    if (id) openConversation(id, { quiet: true });
+  }, [user, params, openConversation]);
+
+  // Keep the server's copy of the "Maybe later" list and start point up to date.
+  function saveToConversation(change) {
+    if (conversationId) api.updateConversation(conversationId, change).catch(() => {});
+  }
   const updateTurn = useCallback((key, change) => {
     setTurns((list) => list.map((t) => (t.key === key ? { ...t, ...change(t) } : t)));
   }, []);
 
   const run = useCallback(
-    async (message, editedFilters = null, label = null) => {
+    async (message, editedFilters = null, label = null, startFrom = null) => {
       if (busy) return;
       const history = turns
         .filter((t) => t.state === "done")
@@ -98,6 +189,7 @@ export default function AskPage() {
           { role: "user", text: t.message },
           { role: "assistant", text: t.result.intro || "" },
         ]);
+      const from = startFrom || origin;
       const body = {
         message,
         history,
@@ -105,6 +197,11 @@ export default function AskPage() {
         edited_filters: editedFilters,
         previous_ids: lastDone ? lastDone.result.picks.map((p) => p.restaurant.id) : [],
         later_ids: later.map((p) => p.id),
+        lat: from.latitude,
+        lon: from.longitude,
+        origin_label: from.label,
+        conversation_id: conversationId,
+        label: label || "",
       };
       const key = Date.now();
       setTurns((list) => [
@@ -129,12 +226,16 @@ export default function AskPage() {
                 understood: data.understood,
               }));
             }
-            if (name === "candidates") updateTurn(key, () => ({ candidates: data.places, found: data.count }));
+            if (name === "candidates")
+              updateTurn(key, () => ({ candidates: data.places, found: data.count }));
             if (name === "result") {
               updateTurn(key, () => ({ state: "done", result: data }));
               // Bring the new answer into view (its top, below the header and the phone map).
               setTimeout(
-                () => document.getElementById(`ask-turn-${key}`)?.scrollIntoView({ behavior: "smooth", block: "start" }),
+                () =>
+                  document
+                    .getElementById(`ask-turn-${key}`)
+                    ?.scrollIntoView({ behavior: "smooth", block: "start" }),
                 80,
               );
               setLater((old) => {
@@ -142,19 +243,27 @@ export default function AskPage() {
                 return data.later.map((p) => known[p.id] || p);
               });
               setStatus((s) => (s ? { ...s, used_today: data.used_today } : s));
+              if (data.origin) setOrigin(data.origin);
+              if (data.conversation_id) {
+                setConversationId(data.conversation_id);
+                writeLast(data.conversation_id);
+                setParams({ c: String(data.conversation_id) }, { replace: true });
+              }
             }
             if (name === "error") updateTurn(key, () => ({ state: "error", error: data.message }));
           },
           controller.signal,
         );
         updateTurn(key, (t) =>
-          t.state === "streaming" ? { state: "error", error: "The answer stopped early. Please try again." } : {},
+          t.state === "streaming"
+            ? { state: "error", error: "The answer stopped early. Please try again." }
+            : {},
         );
       } catch (error) {
         if (error.name !== "AbortError") updateTurn(key, () => ({ state: "error", error: error.message }));
       }
     },
-    [busy, turns, lastDone, later, updateTurn],
+    [busy, turns, lastDone, later, updateTurn, origin, conversationId, setParams],
   );
 
   // /ask?q=... (from the home page) starts right away. The short timer matters in development:
@@ -164,6 +273,11 @@ export default function AskPage() {
     if (!q || !user) return undefined;
     const timer = setTimeout(() => {
       setParams({}, { replace: true });
+      // A question from the home page starts a new conversation.
+      setTurns([]);
+      setLater([]);
+      setConversationId(null);
+      writeLast(null);
       run(q);
     }, 0);
     return () => clearTimeout(timer);
@@ -190,10 +304,39 @@ export default function AskPage() {
   }
 
   function toggleLater(place) {
-    setLater((old) =>
-      old.some((p) => p.id === place.id)
-        ? old.filter((p) => p.id !== place.id)
-        : [...old, { id: place.id, name: place.name, latitude: place.latitude, longitude: place.longitude }],
+    const next = later.some((p) => p.id === place.id)
+      ? later.filter((p) => p.id !== place.id)
+      : [...later, { id: place.id, name: place.name, latitude: place.latitude, longitude: place.longitude }];
+    setLater(next);
+    saveToConversation({ later_ids: next.map((p) => p.id) });
+  }
+
+  function changeOrigin(place) {
+    setOrigin(place);
+    setPicking(false);
+    saveToConversation({ origin: place });
+  }
+
+  function startPicking() {
+    setPicking(true);
+    setMapOpen(true); // phone: a bigger map is easier to tap
+  }
+
+  // "Search again from here": walk from this place instead (same filters, no AI call to understand).
+  function searchFrom(pick) {
+    const r = pick.restaurant;
+    const place = { latitude: r.latitude, longitude: r.longitude, label: r.name.slice(0, 80) };
+    setOrigin(place);
+    if (lastDone) run("", lastDone.filters, `From ${r.name}: same search`, place);
+  }
+
+  function openDive(picks) {
+    setDive(
+      picks.map((p) => ({
+        id: p.restaurant.id,
+        name: p.restaurant.name,
+        meta: [p.restaurant.categories?.[0], p.restaurant.price].filter(Boolean).join(" · "),
+      })),
     );
   }
 
@@ -207,6 +350,8 @@ export default function AskPage() {
   const mapTurn = current?.state === "done" ? current : current?.state === "error" ? lastDone : null;
   const mapPicks = useMemo(() => pickPins(mapTurn), [mapTurn]);
   const mapCandidates = current?.state === "streaming" ? current.candidates || [] : [];
+  // The start point moved since the last answer: offer to search again from there.
+  const originChanged = lastDone?.result?.origin && !samePoint(lastDone.result.origin, origin) && !busy;
 
   if (checking) return <div className="page loading-page">Loading...</div>;
   if (!user) {
@@ -237,6 +382,25 @@ export default function AskPage() {
               {status.used_today}/{status.daily_limit} today
             </span>
           )}
+          <div className="ask-head-actions">
+            <button onClick={() => setHistoryOpen((o) => !o)} aria-expanded={historyOpen}>
+              <HistoryIcon width={16} height={16} /> History
+            </button>
+            {turns.length > 0 && (
+              <button onClick={newConversation} disabled={busy}>
+                <PlusIcon width={16} height={16} /> New
+              </button>
+            )}
+          </div>
+          {historyOpen && (
+            <AskHistory
+              currentId={conversationId}
+              onOpen={(id) => openConversation(id)}
+              onNew={newConversation}
+              onClose={() => setHistoryOpen(false)}
+              onDeleted={(id) => id === conversationId && newConversation()}
+            />
+          )}
         </div>
 
         {later.length > 0 && (
@@ -255,12 +419,14 @@ export default function AskPage() {
           </div>
         )}
 
-        {turns.length === 0 && (
+        {restoring && turns.length === 0 && <p className="muted">Opening your last search...</p>}
+
+        {turns.length === 0 && !restoring && (
           <div className="ask-empty">
             <p className="ask-empty-title">What are you in the mood for?</p>
             <p className="muted">
-              Say it like you would to a friend: who is coming, budget, how far you want to walk, diet
-              needs, or "open now". You can keep refining after the first answer.
+              Say it like you would to a friend: who is coming, budget, how far you want to walk, diet needs,
+              or "open now". You can keep refining after the first answer.
             </p>
             <div className="ask-examples">
               {EXAMPLES.map((e) => (
@@ -286,27 +452,64 @@ export default function AskPage() {
             onRemoveChip={removeChip}
             onToggleLater={toggleLater}
             onRetry={() => run(turn.message)}
+            onDive={openDive}
+            onSearchFrom={searchFrom}
           />
         ))}
         <div ref={threadEnd} />
 
-        <form className="ask-composer" onSubmit={submit}>
-          <input
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder={turns.length ? "Refine: cheaper, closer, open now, no pizza..." : "What do you feel like?"}
-            maxLength={500}
-            disabled={busy}
-          />
-          <button className="ask-send" disabled={busy || !input.trim()} aria-label="Ask">
-            <SendIcon />
-          </button>
-        </form>
+        <div className="ask-dock">
+          {originChanged && (
+            <div className="ask-origin-changed">
+              <PinIcon width={15} height={15} />
+              <span>
+                Start point is now <strong>{origin.label}</strong>.
+              </span>
+              <button
+                className="btn btn-small btn-orange"
+                onClick={() => run("", lastDone.filters, `From ${origin.label}: same search`)}
+              >
+                Update walking times
+              </button>
+            </div>
+          )}
+
+          <div className="ask-composer-bar">
+            <StartPicker
+              origin={origin}
+              onChange={changeOrigin}
+              picking={picking}
+              onStartPicking={startPicking}
+            />
+            {picking && (
+              <button className="link-button small" onClick={() => setPicking(false)}>
+                Cancel
+              </button>
+            )}
+          </div>
+          <form className="ask-composer" onSubmit={submit}>
+            <input
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder={
+                turns.length ? "Refine: cheaper, closer, open now, no pizza..." : "What do you feel like?"
+              }
+              maxLength={500}
+              disabled={busy}
+            />
+            <button className="ask-send" disabled={busy || !input.trim()} aria-label="Ask">
+              <SendIcon />
+            </button>
+          </form>
+        </div>
       </div>
 
       <aside className="ask-map">
+        {picking && <div className="ask-map-hint">Tap the map where you start walking</div>}
         <AskMap
-          origin={ORIGIN}
+          origin={origin}
+          picking={picking}
+          onPickOrigin={(lat, lon) => changeOrigin({ latitude: lat, longitude: lon, label: "Pinned point" })}
           picks={mapPicks}
           candidates={mapCandidates}
           later={later}
@@ -320,6 +523,8 @@ export default function AskPage() {
           {mapOpen ? "Smaller map" : "Bigger map"}
         </button>
       </aside>
+
+      {dive && <DeepDive places={dive} onClose={() => setDive(null)} />}
     </div>
   );
 }
@@ -336,6 +541,8 @@ function Turn({
   onRemoveChip,
   onToggleLater,
   onRetry,
+  onDive,
+  onSearchFrom,
 }) {
   const [open, setOpen] = useState(false);
   const result = turn.result;
@@ -388,7 +595,7 @@ function Turn({
             {result.fallback && (
               <p className="ask-note">The AI is not available right now, so these come from simple rules.</p>
             )}
-            <Typewriter text={result.intro} animate={isLatest} className="ask-intro" />
+            <Typewriter text={result.intro} animate={isLatest && !turn.restored} className="ask-intro" />
             {result.notice && <p className="ask-note">{result.notice}</p>}
             <div className="ask-cards">
               {result.picks.map((pick, i) => (
@@ -403,10 +610,19 @@ function Turn({
                   onHover={onHover}
                   onSelect={onSelect}
                   onToggleLater={onToggleLater}
+                  onDive={() => onDive([pick])}
+                  onSearchFrom={isLatest && !busy ? () => onSearchFrom(pick) : null}
+                  origin={result.origin}
                 />
               ))}
             </div>
-            {result.picks.length >= 2 && <CompareStrip a={result.picks[0]} b={result.picks[1]} />}
+            {result.picks.length >= 2 && (
+              <CompareStrip
+                a={result.picks[0]}
+                b={result.picks[1]}
+                onDive={() => onDive(result.picks.slice(0, 2))}
+              />
+            )}
             {result.tip && (
               <p className="ask-tip">
                 <SparkleIcon width={15} height={15} /> {result.tip}
@@ -478,7 +694,20 @@ function Typewriter({ text, animate, className }) {
   return <p className={className}>{text.slice(0, shown)}</p>;
 }
 
-function PickCard({ pick, number, delay, showNew, active, isLater, onHover, onSelect, onToggleLater }) {
+function PickCard({
+  pick,
+  number,
+  delay,
+  showNew,
+  active,
+  isLater,
+  onHover,
+  onSelect,
+  onToggleLater,
+  onDive,
+  onSearchFrom,
+  origin,
+}) {
   const { restaurant: r } = pick;
   const compare = useCompare();
   const [saved, setSaved] = useState(false);
@@ -506,8 +735,16 @@ function PickCard({ pick, number, delay, showNew, active, isLater, onHover, onSe
       onMouseEnter={() => onHover(r.id)}
       onMouseLeave={() => onHover(null)}
     >
-      <button className="ask-card-photo" onClick={() => onSelect(r.id)} aria-label={`Show ${r.name} on the map`}>
-        {photo ? <img src={photo} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <div className="photo-fallback" />}
+      <button
+        className="ask-card-photo"
+        onClick={() => onSelect(r.id)}
+        aria-label={`Show ${r.name} on the map`}
+      >
+        {photo ? (
+          <img src={photo} alt="" loading="lazy" referrerPolicy="no-referrer" />
+        ) : (
+          <div className="photo-fallback" />
+        )}
         <span className="ask-num">{number}</span>
         {pick.is_top && <span className="ask-top">Top pick</span>}
         {showNew && pick.is_new && <span className="ask-new">New</span>}
@@ -520,13 +757,11 @@ function PickCard({ pick, number, delay, showNew, active, isLater, onHover, onSe
         <div className="ask-card-meta">
           <Stars value={r.rating} size={13} showNumber />
           {r.price && <span>{r.price}</span>}
-          <span className="ask-walk">
-            <WalkIcon width={14} height={14} /> {pick.walk_minutes} min
-          </span>
           {pick.open_now === true && <span className="ask-open">Open now</span>}
           {pick.open_now === false && <span className="ask-closed">Closed now</span>}
           {pick.deal && <span className="ask-deal">{pick.deal}</span>}
         </div>
+        <TimePlan pick={pick} origin={origin} onShow={() => onSelect(r.id)} />
         <p className="ask-reason">{pick.reason}</p>
         {pick.quote && (
           <blockquote className="ask-quote">
@@ -538,29 +773,79 @@ function PickCard({ pick, number, delay, showNew, active, isLater, onHover, onSe
             <HeartIcon filled={saved} width={15} height={15} /> {saved ? "Saved" : "Save"}
           </button>
           <button onClick={() => onToggleLater(r)} className={isLater ? "on" : ""}>
-            <BookmarkIcon filled={isLater} width={15} height={15} /> {isLater ? "On later list" : "Maybe later"}
+            <BookmarkIcon filled={isLater} width={15} height={15} />{" "}
+            {isLater ? "On later list" : "Maybe later"}
           </button>
           <button onClick={() => compare.toggle(r)} className={compare.isPicked(r.id) ? "on" : ""}>
             <CompareIcon width={15} height={15} /> Compare
           </button>
+          <button onClick={onDive} className="ask-dive-button">
+            <SparkleIcon width={15} height={15} /> Deep dive
+          </button>
         </div>
+        {onSearchFrom && (
+          <button className="link-button small ask-from-here" onClick={onSearchFrom}>
+            <PinIcon width={13} height={13} /> Eat here first? Search again from this place
+          </button>
+        )}
       </div>
     </article>
   );
 }
 
+// Walking time, distance, arrival time and what the hours mean when you get there.
+function TimePlan({ pick, origin, onShow }) {
+  const r = pick.restaurant;
+  const from = origin || TANDON;
+  const meters = pick.walk_meters;
+  const distance = meters ? (meters < 1000 ? `${meters} m` : `${(meters / 1000).toFixed(1)} km`) : null;
+  const warn = pick.hours_note && /Closes at|Closed/.test(pick.hours_note);
+  return (
+    <div className="ask-plan">
+      <button className="ask-plan-walk" onClick={onShow} title="Show the route on the map">
+        <WalkIcon width={15} height={15} />
+        <strong>
+          {pick.route_exact ? "" : "~"}
+          {pick.walk_minutes} min
+        </strong>
+        {distance && <span>{distance}</span>}
+        {pick.arrive_at && <span>· leave now, arrive {pick.arrive_at}</span>}
+      </button>
+      {pick.hours_note && <div className={`ask-plan-hours${warn ? " warn" : ""}`}>{pick.hours_note}</div>}
+      <div className="ask-plan-links">
+        <span className="muted">From {from.label}:</span>
+        <a href={directionsUrl(from, r, "walking")} target="_blank" rel="noreferrer">
+          Walking directions <ExternalIcon width={11} height={11} />
+        </a>
+        <a href={directionsUrl(from, r, "transit")} target="_blank" rel="noreferrer">
+          Subway / bus <ExternalIcon width={11} height={11} />
+        </a>
+      </div>
+      {!pick.route_exact && (
+        <div className="ask-plan-note">Estimated time (the route service did not answer)</div>
+      )}
+    </div>
+  );
+}
+
 // The first two picks side by side.
-function CompareStrip({ a, b }) {
+function CompareStrip({ a, b, onDive }) {
   const rows = [
     ["Rating", (p) => (p.restaurant.rating ? `${p.restaurant.rating}★` : "–")],
     ["Price", (p) => p.restaurant.price || "–"],
+    ["Per person", (p) => (p.restaurant.price_per_person ? `~$${p.restaurant.price_per_person}` : "–")],
     ["Walk", (p) => `${p.walk_minutes} min`],
+    ["Arrive", (p) => p.arrive_at || "–"],
     ["Now", (p) => (p.open_now === true ? "Open" : p.open_now === false ? "Closed" : "?")],
+    ["Deal", (p) => p.deal || "–"],
   ];
   return (
     <div className="ask-compare">
       <div className="ask-compare-head">
         <span>Top two</span>
+        <button className="btn btn-small btn-orange" onClick={onDive}>
+          <SparkleIcon width={14} height={14} /> Deep dive both
+        </button>
         <Link to={`/compare?left=${a.restaurant.id}&right=${b.restaurant.id}`}>Full compare →</Link>
       </div>
       <table>

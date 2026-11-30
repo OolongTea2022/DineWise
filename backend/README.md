@@ -97,7 +97,11 @@ All routes start with `/api`. Try them at http://localhost:8000/docs.
 | `GET /google/usage` | Google calls used this month, our limits, and cache info | no |
 | `GET /google/photos/{name}` | A Google photo saved by the cache | no |
 | `GET /ai/status` | AI mode and how many AI questions you asked today | yes |
-| `POST /ai/ask` | Ask DineWise: `{message, history, filters, edited_filters, previous_ids, later_ids}`. The answer is a stream of Server-Sent Events: `stage`, `filters`, `candidates`, `result` (or `error`) | yes |
+| `POST /ai/ask` | Ask DineWise: `{message, history, filters, edited_filters, previous_ids, later_ids, lat, lon, origin_label, conversation_id}`. The answer is a stream of Server-Sent Events: `stage`, `filters`, `candidates`, `result` (or `error`). Each answer is saved in a conversation | yes |
+| `GET /ai/conversations`, `GET/PATCH/DELETE /ai/conversations/{id}` | Your saved AI searches; PATCH changes the "Maybe later" list or the start point | yes |
+| `GET /ai/deep-dive/status` | Deep dives you started today, and the daily limit | yes |
+| `POST /ai/deep-dive` | `{restaurant_id, refresh}`: the AI searches the web about one place. Stream of `stage`, `search`, `sources`, then `result` (or `error`). Saved reports come back at once and are free | yes |
+| `GET /geo/search?q=` | Up to 5 places in New York City for an address (OpenStreetMap Nominatim), for the walking start point | yes |
 
 "Login" means the header `Authorization: Bearer <token>`. In `/docs`, press **Authorize**
 and paste the token from `/auth/login`.

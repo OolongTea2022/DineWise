@@ -41,18 +41,19 @@ from app.schemas.ai import (
     AskStatus,
     Chip,
     MapPin,
+    Origin,
+    SavedTurn,
 )
-from app.services import google_cache
+from app.services import ai_conversations, google_cache, walking
 from app.services.ai_client import AiError, call_tool
 from app.services.errors import InvalidInputError, LimitReachedError
 from app.services.location import calculate_distance
-from app.services.opening_hours import is_open
-from app.services.restaurant_service import DEFAULT_LOCATION, to_dict, to_summary
+from app.services.opening_hours import is_open, next_change
+from app.services.restaurant_service import to_dict, to_summary
 
 log = logging.getLogger(__name__)
 
 NEW_YORK = ZoneInfo("America/New_York")
-WALK_METERS_PER_MINUTE = 80
 MAX_CANDIDATES = 12
 MAX_PICKS = 5
 FEATURES = ["vegetarian", "vegan", "outdoor_seating", "takeout", "delivery", "wheelchair", "wifi"]
@@ -165,11 +166,15 @@ def _answer(db: Session, user_id: int, body: AskRequest) -> Iterator[str]:
 
     # 2. Search
     yield event("stage", {"stage": "searching"})
-    origin = (
-        (body.lat, body.lon) if body.lat is not None and body.lon is not None else DEFAULT_LOCATION
+    origin = walking.TANDON
+    if body.lat is not None and body.lon is not None:
+        origin = (body.lat, body.lon)
+    origin_label = body.origin_label.strip() or (
+        "NYU Tandon" if walking.is_tandon(origin) else "Your start point"
     )
     now = today_in_new_york()
     found, notice = find_candidates(restaurants, filters, origin, now, set(exclude))
+    add_routes(found, origin)
     yield event(
         "candidates",
         {"count": len(found), "places": [pin(c["restaurant"]).model_dump() for c in found]},
@@ -183,7 +188,7 @@ def _answer(db: Session, user_id: int, body: AskRequest) -> Iterator[str]:
     picked: dict[str, Any] | None = None
     if live and not fallback and found:
         try:
-            picked = pick(db, request_text, filters, found, deals, snippets)
+            picked = pick(db, request_text, filters, found, deals, snippets, origin_label)
         except AiError as error:
             log.warning("AI pick step failed: %s", error)
             fallback = True
@@ -206,6 +211,21 @@ def _answer(db: Session, user_id: int, body: AskRequest) -> Iterator[str]:
         is_mock=not live,
         fallback=fallback,
         user_id=user_id,
+        now=now,
+    )
+    result.origin = Origin(latitude=origin[0], longitude=origin[1], label=origin_label)
+    result.conversation_id = ai_conversations.save_turn(
+        db,
+        user_id,
+        body.conversation_id,
+        SavedTurn(
+            message=body.message.strip() or body.label.strip(),
+            understood=understood,
+            filters=filters,
+            chips=chips(filters),
+            result=result,
+            asked_at=datetime.now(UTC),
+        ),
     )
     yield event("result", result)
 
@@ -415,8 +435,48 @@ def chips(filters: AskFilters) -> list[Chip]:
 
 
 def walk_minutes(restaurant: Restaurant, origin: tuple[float, float]) -> tuple[float, int]:
+    """Straight-line km, and walking minutes (real from Tandon, estimated from elsewhere)."""
     km = calculate_distance(origin[0], origin[1], restaurant.latitude, restaurant.longitude)
-    return km, max(1, round(km * 1000 / WALK_METERS_PER_MINUTE))
+    route = walking.quick_minutes(origin, restaurant.id, restaurant.latitude, restaurant.longitude)
+    return km, route.minutes
+
+
+def add_routes(found: list[dict[str, Any]], origin: tuple[float, float]) -> None:
+    """Real street routes for the candidates, so the AI and the cards use the same minutes."""
+    routes = walking.routes(
+        origin,
+        [(r["restaurant"].id, r["restaurant"].latitude, r["restaurant"].longitude) for r in found],
+    )
+    for row in found:
+        route = routes[row["restaurant"].id]
+        row["route"] = route
+        row["walk"] = route.minutes
+
+
+def clock(when: datetime) -> str:
+    """7:05 PM"""
+    return when.strftime("%I:%M %p").lstrip("0")
+
+
+def hours_note(spec: str | None, arrive: datetime) -> str | None:
+    """What the hours mean for someone who arrives at `arrive`."""
+    change = next_change(spec, arrive)
+    if change is None:
+        return None
+    is_open_then, at = change
+    if is_open_then:
+        left = int((at - arrive).total_seconds() // 60)
+        if left >= 24 * 60:
+            return "Open 24 hours"
+        if left < 45:
+            return f"Closes at {clock(at)}, {left} min after you arrive"
+        return f"Open until {clock(at)}"
+    day = (
+        ""
+        if at.date() == arrive.date()
+        else ("tomorrow " if (at.date() - arrive.date()).days == 1 else at.strftime("%a "))
+    )
+    return f"Closed when you arrive · opens {day}{clock(at)}"
 
 
 def has_features(restaurant: Restaurant, features: list[str]) -> bool:
@@ -584,6 +644,8 @@ You get the user's request and up to 12 real restaurants from our database. Call
 Rules:
 - Choose the best 3 to 5 places for the request, best first. Use only the ids given.
 - Use only the facts given. Never invent dishes, prices, hours, or what reviews say.
+- open_now is missing when we do not know the hours. Then do not mention hours,
+  opening times or "unknown" at all.
 - reason: one short sentence (at most 25 words) in English that links the facts
   to the request, like walking time, price, rating, open now, a deal, or what a review says.
 - quote_review_id: the id of one listed review of that place that supports the pick, or null.
@@ -626,6 +688,7 @@ def pick(
     found: list[dict[str, Any]],
     deals: dict[str, str],
     snippets: dict[str, list[dict[str, Any]]],
+    start: str = "NYU Tandon",
 ) -> dict[str, Any]:
     places = []
     for row in found:
@@ -640,7 +703,7 @@ def pick(
                 "rating": data["rating"],
                 "review_count": data["review_count"],
                 "walk_minutes": row["walk"],
-                "open_now": row["open"],
+                **({"open_now": row["open"]} if row["open"] is not None else {}),
                 "features": restaurant.features or [],
                 "deal": deals.get(restaurant.id),
                 "health_grade": data["health_grade"],
@@ -653,6 +716,7 @@ def pick(
     content = (
         f"Request (answer in English): {request_text}\n"
         f"Filters used: {json.dumps(filters.model_dump(mode='json'), ensure_ascii=False)}\n"
+        f"Walking times are from: {start}\n"
         f"Places:\n{json.dumps(places, ensure_ascii=False)}"
     )
     return call_tool(
@@ -713,7 +777,9 @@ def build_result(
     is_mock: bool,
     fallback: bool,
     user_id: int,
+    now: datetime | None = None,
 ) -> AskResult:
+    now = now or today_in_new_york()
     rows = {row["restaurant"].id: row for row in found}
     picks: list[AskPick] = []
     for item in picked.get("picks") or []:
@@ -721,6 +787,8 @@ def build_result(
         if row is None or any(p.restaurant.id == row["restaurant"].id for p in picks):
             continue  # Claude can only pick places we gave it, each once
         restaurant = row["restaurant"]
+        route = row.get("route")
+        arrive = now + timedelta(minutes=row["walk"])
         quote = None
         for snippet in snippets.get(restaurant.id, []):
             if snippet["review_id"] == item.get("quote_review_id"):
@@ -741,6 +809,13 @@ def build_result(
                 deal=deals.get(restaurant.id),
                 photo_url=cached_photo(db, restaurant),
                 quote=quote,
+                walk_meters=route.meters if route else None,
+                route=[[round(a, 5), round(b, 5)] for a, b in route.path]
+                if route and route.path
+                else None,
+                route_exact=bool(route and route.exact),
+                arrive_at=clock(arrive),
+                hours_note=hours_note(restaurant.opening_hours, arrive),
             )
         )
         if len(picks) == MAX_PICKS:
