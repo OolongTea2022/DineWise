@@ -593,12 +593,36 @@ h3 {
 }
 
 .price-toggle button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   border: 0;
   background: transparent;
   color: rgba(255, 255, 255, 0.85);
-  padding: 4px 9px;
-  border-radius: 999px;
+  padding: 2px 8px;
+  border-radius: 12px;
   font-size: 14px;
+  line-height: 1.1;
+  cursor: pointer;
+}
+
+.price-toggle .price-signs {
+  font-weight: 600;
+}
+
+.price-toggle .price-range {
+  font-size: 10.5px;
+  white-space: nowrap;
+  opacity: 0.9;
+}
+
+/* The price buttons have two lines (signs and amount), so this chip is a bit taller. */
+.chip.chip-wide {
+  height: auto;
+  min-height: 38px;
+  padding-top: 3px;
+  padding-bottom: 3px;
+  border-radius: 22px;
 }
 
 .price-toggle button.on {
@@ -4992,6 +5016,28 @@ body.no-scroll {
 
 /* Very small phones (iPhone SE): everything in the header must still fit. */
 @media (max-width: 360px) {
+  /* The price buttons take the first row, the sort menu goes to its own row. */
+  .chip.chip-wide {
+    flex-wrap: wrap;
+    row-gap: 4px;
+    padding: 4px 6px;
+    border-radius: 20px;
+  }
+
+  .chip-wide .price-toggle {
+    flex: 1 1 100%;
+    justify-content: space-between;
+  }
+
+  .chip-wide .sort-select {
+    flex: 1 1 100%;
+  }
+
+  .chip-wide .sort-select select {
+    max-width: none;
+    margin-right: 0;
+  }
+
   .header-inner {
     padding-left: 10px;
     padding-right: 10px;

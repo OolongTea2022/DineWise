@@ -169,7 +169,9 @@ export default function HomePage() {
                 onClick={() => update("max_price", maxPrice === String(level) ? "" : String(level))}
                 title={`Up to ${PRICE_LEVELS[level - 1].signs}: ${PRICE_LEVELS[level - 1].range} per person`}
               >
-                {"$".repeat(level)}
+                {/* The amount is shown right on the button, so nobody has to guess what $$ means. */}
+                <span className="price-signs">{PRICE_LEVELS[level - 1].signs}</span>
+                <span className="price-range">{PRICE_LEVELS[level - 1].short}</span>
               </button>
             ))}
             <PriceLegend light />
