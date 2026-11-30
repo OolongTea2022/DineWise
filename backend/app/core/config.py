@@ -76,6 +76,11 @@ class Settings(BaseSettings):
     AI_USER_DAILY_LIMIT: int = 30
     # Calls to Claude per calendar month for the whole site (one question = about 2 calls).
     AI_MONTHLY_LIMIT: int = 3000
+    # "Deep dive": the AI searches the web about one restaurant (costs more than a question).
+    AI_DEEP_DIVE_DAILY_LIMIT: int = 10  # per user per day
+    AI_DEEP_DIVE_MAX_SEARCHES: int = 5  # web searches per deep dive
+    AI_DEEP_DIVE_CACHE_DAYS: int = 7  # reuse a report for this long
+    AI_WEB_SEARCH_MONTHLY_LIMIT: int = 500  # web searches per month for the whole site ($5)
 
     @property
     def google_cache_dir(self) -> Path:

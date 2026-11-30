@@ -36,3 +36,9 @@ def tables():
 def client(tables):
     with TestClient(app) as test_client:
         yield test_client
+
+
+@pytest.fixture(autouse=True)
+def no_walking_router(monkeypatch):
+    """Tests never call the real walking router (they get the straight-line estimate)."""
+    monkeypatch.setattr("app.services.walking.ask_router", lambda *args: None)

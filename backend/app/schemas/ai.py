@@ -1,5 +1,6 @@
 """AI search ("Ask DineWise"). The answer is sent as a stream of events (see ai_search.py)."""
 
+from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -24,6 +25,14 @@ class AskFilters(BaseModel):
     party_size: int | None = Field(default=None, ge=1, le=50)  # shown, not used to filter
 
 
+class Origin(BaseModel):
+    """Where the user starts walking from (NYU Tandon unless they choose another place)."""
+
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+    label: str = Field(default="NYU Tandon", max_length=80)
+
+
 class AskTurn(BaseModel):
     role: Literal["user", "assistant"]
     text: str = Field(max_length=2000)
@@ -38,6 +47,9 @@ class AskRequest(BaseModel):
     later_ids: list[str] = Field(default=[], max_length=20)  # the "Maybe later" list
     lat: float | None = Field(default=None, ge=-90, le=90)
     lon: float | None = Field(default=None, ge=-180, le=180)
+    origin_label: str = Field(default="", max_length=80)  # like "My location"
+    conversation_id: int | None = None  # add this turn to a saved conversation
+    label: str = Field(default="", max_length=120)  # shown instead of an empty message
 
 
 class Chip(BaseModel):
@@ -62,6 +74,11 @@ class AskPick(BaseModel):
     deal: str | None = None  # title of a current event or deal
     photo_url: str | None = None  # a saved Google photo, if the cache has one
     quote: AskQuote | None = None
+    walk_meters: int | None = None
+    route: list[list[float]] | None = None  # [[lat, lon], ...] on streets; None = estimate
+    route_exact: bool = False  # False = walking time estimated from the straight line
+    arrive_at: str | None = None  # like "7:42 PM" if the user leaves now
+    hours_note: str | None = None  # like "Open until 10:00 PM" or "Opens at 5:00 PM"
 
 
 class MapPin(BaseModel):
@@ -90,3 +107,87 @@ class AskResult(BaseModel):
     fallback: bool = False  # True when the AI failed and simple rules were used
     used_today: int = 0
     daily_limit: int = 0
+    origin: Origin | None = None  # the start point used for walking times
+    conversation_id: int | None = None  # the saved conversation this turn belongs to
+
+
+# ---------- Saved conversations ----------
+
+
+class SavedTurn(BaseModel):
+    """One question and its answer, as saved in a conversation."""
+
+    message: str
+    understood: str = ""
+    filters: AskFilters = AskFilters()
+    chips: list[Chip] = []
+    result: AskResult
+    asked_at: datetime
+
+
+class ConversationSummary(BaseModel):
+    id: int
+    title: str
+    turn_count: int
+    updated_at: datetime
+    places: list[str] = []  # names of the last turn's picks, for the history list
+
+
+class ConversationOut(BaseModel):
+    id: int
+    title: str
+    turns: list[SavedTurn]
+    later: list[MapPin]
+    origin: Origin | None = None
+    updated_at: datetime
+
+
+class ConversationUpdate(BaseModel):
+    """Change the "Maybe later" list or the start point. Fields left out stay the same."""
+
+    later_ids: list[str] | None = Field(default=None, max_length=20)
+    origin: Origin | None = None
+
+
+# ---------- Deep dive (web research on one restaurant) ----------
+
+
+class DeepDiveRequest(BaseModel):
+    restaurant_id: str = Field(max_length=64)
+    refresh: bool = False  # ignore a saved report and search again
+
+
+class DeepDiveSource(BaseModel):
+    number: int  # shown as [1], [2], ...
+    title: str
+    url: str
+    site: str  # like "reddit.com"
+
+
+class DeepDivePoint(BaseModel):
+    text: str
+    sources: list[int] = []  # numbers of DeepDiveSource
+
+
+class DeepDiveReport(BaseModel):
+    restaurant_id: str
+    name: str
+    summary: str
+    known_for: list[DeepDivePoint] = []  # dishes or things people mention most
+    praise: list[DeepDivePoint] = []
+    complaints: list[DeepDivePoint] = []
+    tips: list[DeepDivePoint] = []  # waits, booking, best time, prices
+    buzz: list[DeepDivePoint] = []  # social media, press, lists
+    match: Literal["high", "medium", "low"] = "medium"  # how sure we are it is the same place
+    match_note: str = ""
+    searches: list[str] = []  # what the AI searched for
+    sources: list[DeepDiveSource] = []
+    created_at: datetime
+    from_cache: bool = False
+    is_mock: bool = False
+
+
+class DeepDiveStatus(BaseModel):
+    mode: Literal["off", "mock", "live"]
+    used_today: int
+    daily_limit: int

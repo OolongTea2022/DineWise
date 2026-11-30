@@ -131,7 +131,8 @@ export default function HomePage() {
 
       <Link className="ask-entry" to={text.trim() ? `/ask?q=${encodeURIComponent(text.trim())}` : "/ask"}>
         <SparkleIcon width={16} height={16} />
-        Not sure what to eat? <strong>Ask DineWise in your own words</strong>
+        <span className="ask-entry-long">Not sure what to eat?</span>
+        <strong>Ask DineWise in your own words</strong>
       </Link>
 
       <div className="chips">

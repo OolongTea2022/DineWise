@@ -125,3 +125,36 @@ def is_open(spec: str | None, when: datetime) -> bool | None:
         if end > 24 * 60 and now < end - 24 * 60:
             return True
     return False
+
+
+def next_change(spec: str | None, when: datetime) -> tuple[bool, datetime] | None:
+    """(is open at `when`, the time that changes): (True, closing time) or (False, opening time).
+
+    None if we cannot read the hours, or if the place never opens in the next 7 days.
+    For 24/7 places the closing time is a week away.
+    """
+    if not spec:
+        return None
+    week = parse(spec)
+    if week is None:
+        return None
+    midnight = when.replace(hour=0, minute=0, second=0, microsecond=0)
+    spans = []
+    for offset in range(-1, 8):
+        day = midnight + timedelta(days=offset)
+        for start, end in week.get(day.weekday(), []):
+            spans.append((day + timedelta(minutes=start), day + timedelta(minutes=end)))
+    spans.sort()
+    # Join spans that touch, like "Mo-Su 00:00-24:00" or "12:00-15:00,15:00-22:00".
+    joined: list[list[datetime]] = []
+    for start, end in spans:
+        if joined and start <= joined[-1][1]:
+            joined[-1][1] = max(joined[-1][1], end)
+        else:
+            joined.append([start, end])
+    for start, end in joined:
+        if start <= when < end:
+            return True, end
+        if start > when:
+            return False, start
+    return None

@@ -4,7 +4,7 @@ from datetime import datetime
 
 import pytest
 
-from app.services.opening_hours import is_open
+from app.services.opening_hours import is_open, next_change
 
 # 2026-11-30 is a Monday.
 MON_NOON = datetime(2026, 11, 30, 12, 0)
@@ -40,3 +40,16 @@ def test_is_open(spec, when, expected):
 @pytest.mark.parametrize("spec", [None, "", "by appointment", "Mo-Fr sunrise-sunset", "PH off"])
 def test_unknown(spec):
     assert is_open(spec, MON_NOON) is None
+
+
+def test_next_change():
+    spec = "Mo-Th 12:00-14:30,17:30-22:00; Fr,Sa 12:00-23:00"
+    assert next_change(spec, MON_NOON) == (True, datetime(2026, 11, 30, 14, 30))
+    assert next_change(spec, MON_3PM) == (False, datetime(2026, 11, 30, 17, 30))
+    # Sunday is not listed: the next opening is Monday noon.
+    assert next_change(spec, SUN_NOON) == (False, datetime(2026, 12, 7, 12, 0))
+    # Open past midnight: closes at 4 AM.
+    assert next_change("Mo-Sa 17:00-04:00", TUE_2AM) == (True, datetime(2026, 12, 1, 4, 0))
+    is_open_then, closes = next_change("24/7", MON_NOON)
+    assert is_open_then and closes > datetime(2026, 12, 6)
+    assert next_change("by appointment", MON_NOON) is None

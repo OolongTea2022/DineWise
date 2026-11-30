@@ -28,7 +28,13 @@ Design (Figma): https://www.figma.com/design/M8YoDcJwwSCr9QG5kgsGhe/DineWise?nod
   vegetarian, under $20, 10 minutes away"). The answer shows up step by step: the filters the AI
   understood (as chips you can remove), the places on a map, and cards with a reason, a real
   review quote, walking time, "open now" and deals. You can keep refining ("cheaper", "closer",
-  "keep the second one for later"). Details below.
+  "keep the second one for later"). Every answer is saved, so you can leave and come back, or
+  open an older search from **History**. The map shows the real walking route to each place,
+  with "leave now, arrive at ..." and what the opening hours mean when you get there. Start
+  walking from NYU Tandon, your location, an address, or a point you tap on the map.
+- **Deep dive (AI, needs login)**: on an AI answer, a restaurant page or the compare page, the
+  AI searches the web (Reddit, blogs, food sites, social media) about one or two places and sums
+  up what people say. Every point links to the web page it came from. Details below.
 
 ## Where the data comes from
 
@@ -132,3 +138,22 @@ Settings in `backend/.env`:
 - `AI_USER_DAILY_LIMIT` (30 questions per user per day) and `AI_MONTHLY_LIMIT` (3000 Claude calls
   per month for the whole site). If Claude fails or a limit is reached, the page still answers
   with the simple rules.
+
+**Saved conversations.** Each answer is saved in the `ai_conversations` table (the newest 30 per
+user). The page reopens your last one, and `?c=<id>` in the address opens a given one.
+
+**Walking routes.** Real routes on streets come from the free OSRM foot router
+(`services/walking.py`, OpenStreetMap data, no key). Routes from NYU Tandon to all 523 places are
+saved in `backend/data/walk_routes.json`, so the usual case needs no internet. Make it again with
+`python -m app.services.walking` (about 10 minutes, one request per second). From another start
+point we ask the router live for the candidates only; if it does not answer, the page shows an
+estimate and says so. Address search uses OpenStreetMap's Nominatim (`services/geocoding.py`,
+at most one request per second, New York City only).
+
+**Deep dive.** This is a small agent: Claude decides by itself what to search for and how many
+times (Anthropic's web search tool, at most `AI_DEEP_DIVE_MAX_SEARCHES`), then writes a report
+with our `write_report` tool (`services/deep_dive.py`). Our code keeps only points whose source
+URL really came back from those searches. Reports are saved for `AI_DEEP_DIVE_CACHE_DAYS` (7), so
+opening one again is free. Limits: `AI_DEEP_DIVE_DAILY_LIMIT` (10 per user per day) and
+`AI_WEB_SEARCH_MONTHLY_LIMIT` (500 searches per month, $10 per 1,000). One deep dive costs about
+$0.03 to $0.06 and takes 10 to 20 seconds. In mock mode it shows a demo report from our own data.

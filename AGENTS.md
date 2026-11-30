@@ -9,7 +9,8 @@ DineWise is a web app to search, compare, and review restaurants.
 It is a group project for the NYU Tandon LeetCode Bootcamp (Fall 2026).
 Restaurant data comes from NYC Open Data (see `backend/app/services/nyc_open_data.py`), plus
 opening hours, websites and features from OpenStreetMap (`backend/app/services/osm_data.py`).
-Both are saved as files in `backend/data/` and loaded by the seed script.
+Both are saved as files in `backend/data/` and loaded by the seed script. Walking routes from
+NYU Tandon (`backend/data/walk_routes.json`, made by `services/walking.py`) are read at runtime.
 Live Google data (rating, reviews, photos) comes from `backend/app/services/google_places.py`.
 Google's terms: store only Place IDs, never Google's names, reviews or photos. The one
 exception is the optional cache (`GOOGLE_CACHE_ENABLED`, `services/google_cache.py`), which

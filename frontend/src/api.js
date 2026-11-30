@@ -68,6 +68,12 @@ export class ApiError extends Error {
 
 export const api = {
   aiStatus: () => request("/ai/status"),
+  conversations: () => request("/ai/conversations"),
+  conversation: (id) => request(`/ai/conversations/${id}`),
+  updateConversation: (id, body) => request(`/ai/conversations/${id}`, { method: "PATCH", body }),
+  deleteConversation: (id) => request(`/ai/conversations/${id}`, { method: "DELETE" }),
+  deepDiveStatus: () => request("/ai/deep-dive/status"),
+  searchAddress: (q) => request("/geo/search", { params: { q } }),
   search: (params) => request("/restaurants", { params }),
   categories: () => request("/restaurants/categories"),
   nearby: (params) => request("/restaurants/nearby", { params }),
@@ -127,13 +133,22 @@ export function photoUrl(url, width = 900) {
 
 // The answer comes as a stream of Server-Sent Events: stage, filters, candidates, result.
 // onEvent(name, data) is called for each one as soon as it arrives.
-export async function askStream(body, onEvent, signal) {
+export function askStream(body, onEvent, signal) {
+  return streamPost("/api/ai/ask", body, onEvent, signal);
+}
+
+// Deep dive (AI web research on one place): stage, search, sources, then result.
+export function deepDiveStream(body, onEvent, signal) {
+  return streamPost("/api/ai/deep-dive", body, onEvent, signal);
+}
+
+async function streamPost(url, body, onEvent, signal) {
   const headers = { "Content-Type": "application/json" };
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
   let response;
   try {
-    response = await fetch("/api/ai/ask", {
+    response = await fetch(url, {
       method: "POST",
       headers,
       body: JSON.stringify(body),
@@ -170,6 +185,26 @@ export async function askStream(body, onEvent, signal) {
       end = buffer.indexOf("\n\n");
     }
   }
+}
+
+// Walking and transit directions in Google Maps (opens their site or app).
+export function directionsUrl(origin, place, mode = "walking") {
+  const params = new URLSearchParams({
+    api: "1",
+    origin: `${origin.latitude},${origin.longitude}`,
+    destination: `${place.latitude},${place.longitude}`,
+    travelmode: mode,
+  });
+  return `https://www.google.com/maps/dir/?${params}`;
+}
+
+// "3 min ago", "2 h ago", "Nov 28"
+export function timeAgo(iso) {
+  const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 24 * 60) return `${Math.round(minutes / 60)} h ago`;
+  return formatDay(iso);
 }
 
 // ---------- Dates and times (all shown in New York time) ----------
