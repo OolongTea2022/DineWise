@@ -1,6 +1,6 @@
 """AI features. All of them need login."""
 
-from fastapi import APIRouter, Response, status
+from fastapi import APIRouter, Query, Response, status
 from fastapi.responses import StreamingResponse
 
 from app.api.deps import CurrentUser, SessionDep
@@ -12,6 +12,8 @@ from app.schemas.ai import (
     ConversationUpdate,
     DeepDiveRequest,
     DeepDiveStatus,
+    MyDeepDive,
+    SavedDeepDive,
 )
 from app.services import ai_conversations, ai_search, deep_dive
 
@@ -70,14 +72,29 @@ def deep_dive_status(db: SessionDep, user: CurrentUser) -> DeepDiveStatus:
     return deep_dive.status(db, user)
 
 
+@router.get("/deep-dive/saved", response_model=list[SavedDeepDive])
+def saved_deep_dives(
+    db: SessionDep, user: CurrentUser, ids: str = Query(max_length=2000)
+) -> list[SavedDeepDive]:
+    """Which of these restaurants (comma-separated ids) already have a report (free to open),
+    or have one being made right now."""
+    return deep_dive.saved_list(db, ids.split(","))
+
+
+@router.get("/deep-dives", response_model=list[MyDeepDive])
+def my_deep_dives(db: SessionDep, user: CurrentUser) -> list[MyDeepDive]:
+    """Deep dive reports you opened, newest first (for the account page)."""
+    return deep_dive.my_deep_dives(db, user)
+
+
 @router.post("/deep-dive")
 def start_deep_dive(body: DeepDiveRequest, db: SessionDep, user: CurrentUser) -> StreamingResponse:
     """The AI searches the web about one restaurant. A stream of Server-Sent Events:
     stage, search (each query), sources (pages found), then result (or error).
-    A report saved in the last few days comes back at once and does not count."""
-    saved = deep_dive.start(db, user, body)
+    A saved report, or a deep dive that is already running, does not count.
+    The research keeps going (and is saved) even if the page closes the stream."""
     return StreamingResponse(
-        deep_dive.dive_stream(user.id, body.restaurant_id, saved),
+        deep_dive.start(db, user, body),
         media_type="text/event-stream",
         headers=STREAM_HEADERS,
     )

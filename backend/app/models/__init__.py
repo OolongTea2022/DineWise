@@ -7,7 +7,7 @@ so Alembic and the tests can see every table. For example:
 """
 
 from app.models.ai_conversation import AiConversation
-from app.models.ai_deep_dive import AiDeepDive
+from app.models.ai_deep_dive import AiDeepDive, AiDeepDiveView
 from app.models.ai_usage import AiUserUsage
 from app.models.api_usage import ApiUsage
 from app.models.google_cache import GoogleCache
@@ -21,6 +21,7 @@ from app.models.wishlist import WishlistItem
 __all__ = [
     "AiConversation",
     "AiDeepDive",
+    "AiDeepDiveView",
     "AiUserUsage",
     "ApiUsage",
     "GoogleCache",

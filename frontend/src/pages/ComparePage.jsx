@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { api, formatDistance, photoUrl } from "../api.js";
-import DeepDive from "../components/DeepDive.jsx";
+import { api, formatDistance, photoUrl, priceText } from "../api.js";
+import DeepDive, { diveLabel, useSavedDives } from "../components/DeepDive.jsx";
 import { SparkleIcon } from "../components/Icons.jsx";
 import RestaurantPicker from "../components/RestaurantPicker.jsx";
 import Stars from "../components/Stars.jsx";
@@ -19,7 +19,7 @@ function showValue(key, restaurant) {
   if (key === "rating") {
     return restaurant.rating == null ? "—" : <Stars value={restaurant.rating} size={15} showNumber />;
   }
-  if (key === "price_level") return restaurant.price || "—";
+  if (key === "price_level") return priceText(restaurant) || "—";
   if (key === "review_count") return restaurant.review_count ?? "—";
   if (key === "distance_m") {
     return restaurant.distance_m == null ? "—" : formatDistance(restaurant.distance_m / 1000);
@@ -38,6 +38,8 @@ export default function ComparePage() {
   const [diving, setDiving] = useState(false); // the AI "Deep dive" panel
   const { user } = useAuth();
   const navigate = useNavigate();
+  const [diveRefresh, setDiveRefresh] = useState(0);
+  const savedDives = useSavedDives(user && left && right ? [left, right] : [], diveRefresh);
 
   useEffect(() => {
     if (!left || !right) {
@@ -118,13 +120,16 @@ export default function ComparePage() {
                 user ? setDiving(true) : navigate("/login", { state: { from: `/compare?${params}` } })
               }
             >
-              Deep dive both
+              {diveLabel([left, right], savedDives, "Deep dive both")}
             </button>
           </div>
           {diving && (
             <DeepDive
               places={sides.map((s) => ({ id: s.id, name: s.name, meta: details[s.id]?.categories?.[0] }))}
-              onClose={() => setDiving(false)}
+              onClose={() => {
+                setDiving(false);
+                setDiveRefresh((n) => n + 1);
+              }}
             />
           )}
 

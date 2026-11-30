@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { api, askStream, directionsUrl, photoUrl } from "../api.js";
+import { api, askStream, directionsUrl, photoUrl, priceText } from "../api.js";
 import AskHistory from "../components/AskHistory.jsx";
 import AskMap from "../components/AskMap.jsx";
-import DeepDive from "../components/DeepDive.jsx";
+import DeepDive, { diveLabel, useSavedDives } from "../components/DeepDive.jsx";
 import {
   BookmarkIcon,
   CloseIcon,
@@ -102,6 +102,7 @@ export default function AskPage() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const [dive, setDive] = useState(null); // places for the deep dive panel
+  const [diveRefresh, setDiveRefresh] = useState(0); // ask again which reports are ready
   const [input, setInput] = useState("");
   const [status, setStatus] = useState(null);
   const [activeId, setActiveId] = useState(null); // hovered card or pin
@@ -350,6 +351,9 @@ export default function AskPage() {
   const mapTurn = current?.state === "done" ? current : current?.state === "error" ? lastDone : null;
   const mapPicks = useMemo(() => pickPins(mapTurn), [mapTurn]);
   const mapCandidates = current?.state === "streaming" ? current.candidates || [] : [];
+  // Which picks already have a deep dive report (the button then says "Report ready").
+  const diveIds = [...new Set(turns.flatMap((t) => (t.result?.picks || []).map((p) => p.restaurant.id)))];
+  const savedDives = useSavedDives(diveIds, diveRefresh);
   // The start point moved since the last answer: offer to search again from there.
   const originChanged = lastDone?.result?.origin && !samePoint(lastDone.result.origin, origin) && !busy;
 
@@ -454,6 +458,7 @@ export default function AskPage() {
             onRetry={() => run(turn.message)}
             onDive={openDive}
             onSearchFrom={searchFrom}
+            savedDives={savedDives}
           />
         ))}
         <div ref={threadEnd} />
@@ -524,7 +529,15 @@ export default function AskPage() {
         </button>
       </aside>
 
-      {dive && <DeepDive places={dive} onClose={() => setDive(null)} />}
+      {dive && (
+        <DeepDive
+          places={dive}
+          onClose={() => {
+            setDive(null);
+            setDiveRefresh((n) => n + 1);
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -543,6 +556,7 @@ function Turn({
   onRetry,
   onDive,
   onSearchFrom,
+  savedDives,
 }) {
   const [open, setOpen] = useState(false);
   const result = turn.result;
@@ -611,6 +625,7 @@ function Turn({
                   onSelect={onSelect}
                   onToggleLater={onToggleLater}
                   onDive={() => onDive([pick])}
+                  diveText={diveLabel([pick.restaurant.id], savedDives)}
                   onSearchFrom={isLatest && !busy ? () => onSearchFrom(pick) : null}
                   origin={result.origin}
                 />
@@ -621,6 +636,11 @@ function Turn({
                 a={result.picks[0]}
                 b={result.picks[1]}
                 onDive={() => onDive(result.picks.slice(0, 2))}
+                diveText={diveLabel(
+                  result.picks.slice(0, 2).map((p) => p.restaurant.id),
+                  savedDives,
+                  "Deep dive both",
+                )}
               />
             )}
             {result.tip && (
@@ -707,6 +727,7 @@ function PickCard({
   onDive,
   onSearchFrom,
   origin,
+  diveText,
 }) {
   const { restaurant: r } = pick;
   const compare = useCompare();
@@ -756,7 +777,7 @@ function PickCard({
         </div>
         <div className="ask-card-meta">
           <Stars value={r.rating} size={13} showNumber />
-          {r.price && <span>{r.price}</span>}
+          {r.price && <span>{priceText(r)}</span>}
           {pick.open_now === true && <span className="ask-open">Open now</span>}
           {pick.open_now === false && <span className="ask-closed">Closed now</span>}
           {pick.deal && <span className="ask-deal">{pick.deal}</span>}
@@ -779,8 +800,8 @@ function PickCard({
           <button onClick={() => compare.toggle(r)} className={compare.isPicked(r.id) ? "on" : ""}>
             <CompareIcon width={15} height={15} /> Compare
           </button>
-          <button onClick={onDive} className="ask-dive-button">
-            <SparkleIcon width={15} height={15} /> Deep dive
+          <button onClick={onDive} className={`ask-dive-button${diveText !== "Deep dive" ? " ready" : ""}`}>
+            <SparkleIcon width={15} height={15} /> {diveText}
           </button>
         </div>
         {onSearchFrom && (
@@ -829,11 +850,10 @@ function TimePlan({ pick, origin, onShow }) {
 }
 
 // The first two picks side by side.
-function CompareStrip({ a, b, onDive }) {
+function CompareStrip({ a, b, onDive, diveText }) {
   const rows = [
     ["Rating", (p) => (p.restaurant.rating ? `${p.restaurant.rating}★` : "–")],
-    ["Price", (p) => p.restaurant.price || "–"],
-    ["Per person", (p) => (p.restaurant.price_per_person ? `~$${p.restaurant.price_per_person}` : "–")],
+    ["Price", (p) => priceText(p.restaurant) || "–"],
     ["Walk", (p) => `${p.walk_minutes} min`],
     ["Arrive", (p) => p.arrive_at || "–"],
     ["Now", (p) => (p.open_now === true ? "Open" : p.open_now === false ? "Closed" : "?")],
@@ -844,7 +864,7 @@ function CompareStrip({ a, b, onDive }) {
       <div className="ask-compare-head">
         <span>Top two</span>
         <button className="btn btn-small btn-orange" onClick={onDive}>
-          <SparkleIcon width={14} height={14} /> Deep dive both
+          <SparkleIcon width={14} height={14} /> {diveText}
         </button>
         <Link to={`/compare?left=${a.restaurant.id}&right=${b.restaurant.id}`}>Full compare →</Link>
       </div>

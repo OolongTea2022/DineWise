@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { formatDistance, photoUrl } from "../api.js";
+import { formatDistance, photoUrl, priceText } from "../api.js";
 import { useCompare } from "../context/CompareContext.jsx";
 import { CompareIcon } from "./Icons.jsx";
 import Stars from "./Stars.jsx";
@@ -20,8 +20,7 @@ export default function RestaurantCard({ restaurant }) {
           <div className="card-tags">
             {restaurant.price && (
               <span className="tag">
-                {restaurant.price}
-                {restaurant.price_per_person ? ` · ~$${restaurant.price_per_person}` : ""}
+                {priceText(restaurant)}
               </span>
             )}
             {restaurant.distance_km !== null && restaurant.distance_km !== undefined && (

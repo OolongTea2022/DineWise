@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { api, DEFAULT_PLACE, formatDistance, photoUrl, PLACES } from "../api.js";
+import { api, DEFAULT_PLACE, formatDistance, photoUrl, PLACES, priceText } from "../api.js";
 import { PinIcon } from "../components/Icons.jsx";
 import MapView from "../components/MapView.jsx";
 import Stars from "../components/Stars.jsx";
@@ -163,7 +163,7 @@ export default function DiscoverPage() {
                 </Link>
                 <div className="locator-meta">
                   <Stars value={r.rating} size={12} />
-                  <span>{r.price}</span>
+                  <span>{priceText(r)}</span>
                   <span>{r.categories[0]}</span>
                 </div>
               </div>

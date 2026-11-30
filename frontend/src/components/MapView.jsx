@@ -2,6 +2,7 @@ import L from "leaflet";
 import { useEffect } from "react";
 import { Circle, MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
 import { Link } from "react-router-dom";
+import { priceText } from "../api.js";
 
 // Round CSS markers (Leaflet's default marker images do not work well with Vite).
 const placeIcon = L.divIcon({ className: "map-dot", iconSize: [16, 16] });
@@ -71,7 +72,7 @@ export default function MapView({
                 <strong>{r.name}</strong>
               </Link>
               <br />
-              {r.categories.join(" · ")} {r.price ? `· ${r.price}` : ""}
+              {r.categories.join(" · ")} {r.price ? `· ${priceText(r)}` : ""}
             </Popup>
           </Marker>
         ))}
