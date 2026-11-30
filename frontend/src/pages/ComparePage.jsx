@@ -15,11 +15,12 @@ const ROWS = [
   { key: "distance_m", label: "Distance from NYU Tandon", better: "Closer is better" },
 ];
 
-function showValue(key, restaurant) {
+// detail: the full summary (it has price_per_person), when the page has it.
+function showValue(key, restaurant, detail) {
   if (key === "rating") {
     return restaurant.rating == null ? "—" : <Stars value={restaurant.rating} size={15} showNumber />;
   }
-  if (key === "price_level") return priceText(restaurant) || "—";
+  if (key === "price_level") return priceText(detail || restaurant) || "—";
   if (key === "review_count") return restaurant.review_count ?? "—";
   if (key === "distance_m") {
     return restaurant.distance_m == null ? "—" : formatDistance(restaurant.distance_m / 1000);
@@ -166,7 +167,7 @@ export default function ComparePage() {
                         key={s.id}
                         className={`compare-cell ${wins ? "wins" : ""} ${metric.status === "equal" ? "equal" : ""}`}
                       >
-                        {showValue(row.key, s)}
+                        {showValue(row.key, s, details[s.id])}
                         {wins && <span className="win-badge">Better</span>}
                         {metric.status === "equal" && <span className="tie-badge">Same</span>}
                       </div>

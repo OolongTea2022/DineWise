@@ -153,7 +153,9 @@ REPORT_TOOL = {
             },
             "web_price": {
                 **_cited({"text": {"type": "string"}}),
-                "description": "Prices seen on the web, like 'Bowls $15-19'. Omit if none.",
+                "description": (
+                    "At most 8 words with dollar amounts, like 'Bowls $15-19'. Omit if none."
+                ),
             },
             **{
                 section: {
