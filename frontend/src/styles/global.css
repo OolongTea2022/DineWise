@@ -1798,6 +1798,7 @@ h3 {
 
 .account-section {
   margin-top: 30px;
+  scroll-margin-top: 90px; /* links like /me#later should not hide the title under the header */
 }
 
 .account-list {
@@ -4443,6 +4444,37 @@ h3 {
 .dive-list-tags .dive-tag {
   padding: 2px 9px;
   font-size: 12px;
+}
+
+/* "Maybe later" on the account page: same look as the deep dive list, with links inside */
+.later-item {
+  cursor: default;
+}
+
+.later-name {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.later-name:hover,
+.later-search:hover {
+  color: var(--orange-dark);
+}
+
+.later-search {
+  color: var(--ink);
+}
+
+.ask-later-all {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--orange-dark);
+  text-decoration: none;
+}
+
+.ask-later-all:hover {
+  text-decoration: underline;
 }
 
 .dive-list-summary {

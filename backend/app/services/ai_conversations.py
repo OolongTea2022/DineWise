@@ -16,10 +16,12 @@ from app.schemas.ai import (
     ConversationOut,
     ConversationSummary,
     ConversationUpdate,
+    LaterPlace,
     MapPin,
     SavedTurn,
 )
 from app.services.errors import NotFoundError
+from app.services.restaurant_service import to_dict, to_summary
 
 KEEP_CONVERSATIONS = 30
 MAX_TURNS = 40
@@ -111,3 +113,30 @@ def update(
 
 def delete(db: Session, user: User, conversation_id: int) -> None:
     conversation_crud.remove(db, _get(db, user, conversation_id))
+
+
+def later_for(db: Session, user: User) -> list[LaterPlace]:
+    """Every place on the user's "Maybe later" lists, newest search first, each place once."""
+    # Imported here, not at the top: ai_search imports this module.
+    from app.services.ai_search import cached_photo
+
+    saved_in: dict[str, AiConversation] = {}
+    for row in conversation_crud.list_for_user(db, user.id, KEEP_CONVERSATIONS):
+        for pin in row.later or []:
+            saved_in.setdefault(pin["id"], row)
+    by_id = {r.id: r for r in restaurant_crud.get_many(db, list(saved_in))}
+    result = []
+    for restaurant_id, row in saved_in.items():
+        restaurant = by_id.get(restaurant_id)
+        if restaurant is None:
+            continue
+        result.append(
+            LaterPlace(
+                restaurant=to_summary(to_dict(restaurant)),
+                photo_url=cached_photo(db, restaurant),
+                conversation_id=row.id,
+                conversation_title=row.title,
+                updated_at=row.updated_at,
+            )
+        )
+    return result

@@ -96,3 +96,29 @@ def test_hours_note():
     )
     assert ai_search.hours_note("24/7", monday_9_30pm) == "Open 24 hours"
     assert ai_search.hours_note(None, monday_9_30pm) is None
+
+
+def test_later_list_from_all_searches(client, places, ai_mode):  # noqa: F811
+    ai_mode("mock")
+    headers = register(client)
+    assert client.get("/api/ai/later", headers=headers).json() == []
+    first = events(client.post(URL, json={"message": "thai"}, headers=headers))["result"]
+    client.patch(
+        f"/api/ai/conversations/{first['conversation_id']}",
+        json={"later_ids": ["t-ai-thai", "t-ai-pizza"]},
+        headers=headers,
+    )
+    second = events(client.post(URL, json={"message": "pizza"}, headers=headers))["result"]
+    client.patch(
+        f"/api/ai/conversations/{second['conversation_id']}",
+        json={"later_ids": ["t-ai-pizza"]},
+        headers=headers,
+    )
+
+    later = client.get("/api/ai/later", headers=headers).json()
+    # Each place once, from the newest search that has it.
+    assert [p["restaurant"]["id"] for p in later] == ["t-ai-pizza", "t-ai-thai"]
+    assert later[0]["conversation_id"] == second["conversation_id"]
+    assert later[1]["conversation_id"] == first["conversation_id"]
+    assert later[1]["conversation_title"] == "thai"
+    assert client.get("/api/ai/later").status_code == 401

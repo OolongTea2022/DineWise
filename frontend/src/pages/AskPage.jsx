@@ -28,7 +28,6 @@ import { useCompare } from "../context/CompareContext.jsx";
 // Every answer is saved in a conversation on the server, so the user can leave and come
 // back (?c=<id> in the address, and the last one is opened again automatically).
 
-const LAST_KEY = "dinewise_ask_conversation";
 const EXAMPLES = [
   "Cheap lunch within a 10 minute walk",
   "4 of us, one is vegetarian, under $20 each",
@@ -40,23 +39,6 @@ const STAGES = [
   ["searching", "Finding places and walking routes"],
   ["picking", "Picking the best ones"],
 ];
-
-function readLast() {
-  try {
-    return localStorage.getItem(LAST_KEY);
-  } catch {
-    return null;
-  }
-}
-
-function writeLast(id) {
-  try {
-    if (id) localStorage.setItem(LAST_KEY, String(id));
-    else localStorage.removeItem(LAST_KEY);
-  } catch {
-    // Private mode: we just do not reopen it next time.
-  }
-}
 
 function samePoint(a, b) {
   return a && b && Math.abs(a.latitude - b.latitude) < 0.0005 && Math.abs(a.longitude - b.longitude) < 0.0005;
@@ -125,7 +107,7 @@ export default function AskPage() {
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
-  // Show a saved conversation (from ?c=, the history list, or the last one used).
+  // Show a saved conversation (from ?c= or the history list).
   const openConversation = useCallback(
     async (id, { quiet = false } = {}) => {
       abortRef.current?.abort();
@@ -136,12 +118,10 @@ export default function AskPage() {
         setLater(saved.later);
         setOrigin(saved.origin || TANDON);
         setConversationId(saved.id);
-        writeLast(saved.id);
         setParams({ c: String(saved.id) }, { replace: true });
         setHistoryOpen(false);
         setTimeout(() => threadEnd.current?.scrollIntoView({ block: "end" }), 60);
       } catch {
-        writeLast(null);
         if (!quiet) setParams({}, { replace: true });
       } finally {
         setRestoring(false);
@@ -158,17 +138,17 @@ export default function AskPage() {
     setOrigin(TANDON);
     setPicking(false);
     setHistoryOpen(false);
-    writeLast(null);
     setParams({}, { replace: true });
   }
 
-  // On first load: open ?c=<id>, or the last conversation (unless ?q= starts a new one).
+  // On first load: open ?c=<id> (a link to a saved search). Otherwise start a new chat;
+  // older chats open only from the History list.
   const restoredRef = useRef(false);
   useEffect(() => {
     if (!user || restoredRef.current) return;
     restoredRef.current = true;
     if (params.get("q")) return;
-    const id = params.get("c") || readLast();
+    const id = params.get("c");
     if (id) openConversation(id, { quiet: true });
   }, [user, params, openConversation]);
 
@@ -247,7 +227,6 @@ export default function AskPage() {
               if (data.origin) setOrigin(data.origin);
               if (data.conversation_id) {
                 setConversationId(data.conversation_id);
-                writeLast(data.conversation_id);
                 setParams({ c: String(data.conversation_id) }, { replace: true });
               }
             }
@@ -278,7 +257,6 @@ export default function AskPage() {
       setTurns([]);
       setLater([]);
       setConversationId(null);
-      writeLast(null);
       run(q);
     }, 0);
     return () => clearTimeout(timer);
@@ -420,10 +398,13 @@ export default function AskPage() {
                 </button>
               </span>
             ))}
+            <Link className="ask-later-all" to="/me#later">
+              All saved
+            </Link>
           </div>
         )}
 
-        {restoring && turns.length === 0 && <p className="muted">Opening your last search...</p>}
+        {restoring && turns.length === 0 && <p className="muted">Opening this search...</p>}
 
         {turns.length === 0 && !restoring && (
           <div className="ask-empty">

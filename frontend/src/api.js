@@ -75,6 +75,7 @@ export const api = {
   deepDiveStatus: () => request("/ai/deep-dive/status"),
   savedDeepDives: (ids) => request("/ai/deep-dive/saved", { params: { ids: ids.join(",") } }),
   myDeepDives: () => request("/ai/deep-dives"),
+  laterPlaces: () => request("/ai/later"),
   searchAddress: (q) => request("/geo/search", { params: { q } }),
   search: (params) => request("/restaurants", { params }),
   categories: () => request("/restaurants/categories"),
@@ -93,8 +94,7 @@ export const api = {
   collection: () => request("/me/collection"),
   save: (id) => request(`/me/collection/${encodeURIComponent(id)}`, { method: "PUT" }),
   unsave: (id) => request(`/me/collection/${encodeURIComponent(id)}`, { method: "DELETE" }),
-  deleteReview: (id) =>
-    request(`/restaurants/${encodeURIComponent(id)}/reviews`, { method: "DELETE" }),
+  deleteReview: (id) => request(`/restaurants/${encodeURIComponent(id)}/reviews`, { method: "DELETE" }),
   myReviews: () => request("/me/reviews"),
   promotions: (id) => request(`/restaurants/${encodeURIComponent(id)}/promotions`),
   notifications: () => request("/me/notifications"),
@@ -129,11 +129,13 @@ export const PRICE_LEVELS = [
   { level: 4, signs: "$$$$", range: "over $60", short: "$60+" },
 ];
 
-// "$$ · ~$22" when reviewers reported prices, "$$ est." when the level is only a guess.
+// "$$ · ~$22" when reviewers reported prices. With no reports, the level is only a guess
+// from the type of food, so we say so and show that level's range: "$$ · est. $16–30".
 export function priceText(restaurant) {
   if (!restaurant?.price) return "";
   if (restaurant.price_per_person) return `${restaurant.price} · ~$${restaurant.price_per_person}`;
-  return `${restaurant.price} est.`;
+  const level = PRICE_LEVELS.find((p) => p.signs === restaurant.price);
+  return level ? `${restaurant.price} · est. ${level.short}` : `${restaurant.price} · est.`;
 }
 
 export function formatDistance(km) {

@@ -12,6 +12,7 @@ from app.schemas.ai import (
     ConversationUpdate,
     DeepDiveRequest,
     DeepDiveStatus,
+    LaterPlace,
     MyDeepDive,
     SavedDeepDive,
 )
@@ -45,6 +46,12 @@ def ask(body: AskRequest, db: SessionDep, user: CurrentUser) -> StreamingRespons
 def list_conversations(db: SessionDep, user: CurrentUser) -> list[ConversationSummary]:
     """The user's saved AI search conversations, newest first."""
     return ai_conversations.list_for(db, user)
+
+
+@router.get("/later", response_model=list[LaterPlace])
+def later_places(db: SessionDep, user: CurrentUser) -> list[LaterPlace]:
+    """Places on the user's "Maybe later" lists, from all saved AI searches."""
+    return ai_conversations.later_for(db, user)
 
 
 @router.get("/conversations/{conversation_id}", response_model=ConversationOut)
