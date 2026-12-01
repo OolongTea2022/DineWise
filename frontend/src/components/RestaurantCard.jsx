@@ -19,7 +19,14 @@ export default function RestaurantCard({ restaurant }) {
           )}
           <div className="card-tags">
             {restaurant.price && (
-              <span className="tag">
+              <span
+                className="tag"
+                title={
+                  restaurant.price_per_person
+                    ? "What reviewers paid per person"
+                    : "No price reports yet: a guess from the type of food"
+                }
+              >
                 {priceText(restaurant)}
               </span>
             )}

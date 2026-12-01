@@ -133,6 +133,16 @@ class ConversationSummary(BaseModel):
     places: list[str] = []  # names of the last turn's picks, for the history list
 
 
+class LaterPlace(BaseModel):
+    """One place on a "Maybe later" list, for the account page."""
+
+    restaurant: RestaurantSummary
+    photo_url: str | None = None  # a Google photo our cache already has
+    conversation_id: int  # the AI search where it was saved
+    conversation_title: str
+    updated_at: datetime  # when that search was last used
+
+
 class ConversationOut(BaseModel):
     id: int
     title: str

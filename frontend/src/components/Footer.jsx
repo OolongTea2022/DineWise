@@ -17,9 +17,6 @@ export default function Footer() {
         </div>
         <div className="footer-col">
           <h4>DineWise for business</h4>
-          <a href="/api/docs" onClick={(e) => openDocs(e)}>
-            API docs
-          </a>
           <a
             href="https://data.cityofnewyork.us/Health/DOHMH-New-York-City-Restaurant-Inspection-Results/43nn-pn8j"
             target="_blank"
@@ -57,11 +54,4 @@ export default function Footer() {
       </div>
     </footer>
   );
-}
-
-// FastAPI serves its docs at :8000/docs (not behind /api), so open that directly.
-function openDocs(event) {
-  event.preventDefault();
-  const url = `${window.location.protocol}//${window.location.hostname}:8000/docs`;
-  window.open(url, "_blank", "noreferrer");
 }

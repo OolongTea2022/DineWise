@@ -1,12 +1,20 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { api, formatLocalDate, formatLocalTime, photoUrl, promotionWhen, timeAgo } from "../api.js";
+import {
+  api,
+  formatLocalDate,
+  formatLocalTime,
+  photoUrl,
+  priceText,
+  promotionWhen,
+  timeAgo,
+} from "../api.js";
 import ConfirmButton from "../components/ConfirmButton.jsx";
 import DeepDive from "../components/DeepDive.jsx";
 import Stars from "../components/Stars.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 
-// "My account": the user's reservations, reviews, deep dive reports, and events/deals.
+// "My account": reservations, reviews, "Maybe later" places, deep dive reports, and events/deals.
 export default function AccountPage() {
   const { user, checking } = useAuth();
   const location = useLocation();
@@ -14,6 +22,7 @@ export default function AccountPage() {
   const [reviews, setReviews] = useState(null);
   const [notifications, setNotifications] = useState(null);
   const [dives, setDives] = useState(null); // "My deep dives"
+  const [later, setLater] = useState(null); // "Maybe later" places from Ask DineWise
   const [openDive, setOpenDive] = useState(null); // the report shown in the panel
   const [error, setError] = useState("");
 
@@ -30,6 +39,10 @@ export default function AccountPage() {
       .myDeepDives()
       .then(setDives)
       .catch(() => setDives([]));
+    api
+      .laterPlaces()
+      .then(setLater)
+      .catch(() => setLater([]));
   }, [user]);
 
   // Jump to a section when the address has #notifications, #reservations or #reviews.
@@ -160,6 +173,52 @@ export default function AccountPage() {
                 </div>
               </li>
             ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="account-section" id="later">
+        <h2>Maybe later</h2>
+        <p className="muted small">
+          Places you marked &quot;Maybe later&quot; in Ask DineWise. Open the search to change the
+          list.
+        </p>
+        {later === null ? (
+          <p className="muted">Loading...</p>
+        ) : later.length === 0 ? (
+          <p className="empty">
+            Nothing here yet. In <Link to="/ask">Ask DineWise</Link>, press &quot;Maybe later&quot;
+            on a place you want to keep in mind.
+          </p>
+        ) : (
+          <ul className="dive-list">
+            {later.map(
+              ({ restaurant: r, photo_url, conversation_id, conversation_title, updated_at }) => (
+                <li key={r.id} className="dive-list-item later-item">
+                  <Link to={`/restaurant/${r.id}`} className="dive-list-photo">
+                    {(photo_url || r.photo) && (
+                      <img src={photoUrl(photo_url || r.photo, 200)} alt="" loading="lazy" />
+                    )}
+                  </Link>
+                  <span className="dive-list-main">
+                    <Link to={`/restaurant/${r.id}`} className="dive-list-name later-name">
+                      {r.name}
+                    </Link>
+                    <span className="dive-list-meta">
+                      {r.categories.join(" · ")}
+                      {r.price ? ` · ${priceText(r)}` : ""}
+                    </span>
+                    <span className="dive-list-meta">
+                      From your search{" "}
+                      <Link to={`/ask?c=${conversation_id}`} className="later-search">
+                        &ldquo;{conversation_title}&rdquo;
+                      </Link>{" "}
+                      · {timeAgo(updated_at)}
+                    </span>
+                  </span>
+                </li>
+              ),
+            )}
           </ul>
         )}
       </section>
